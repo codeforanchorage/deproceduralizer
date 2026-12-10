@@ -29,7 +29,7 @@ class SummaryMetadata:
     summary_word_count: int = 0
 
     # Processing info
-    model_name: str = "claude-haiku-4-5-20251001"
+    model_name: str = "claude-haiku-5-5"
     model_family: str = "claude"  # used for context filtering
     batch_id: Optional[str] = None  # Anthropic batch ID if processed via batch API
     processing_time_ms: int = 0

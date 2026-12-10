@@ -382,10 +382,11 @@ python3 -m scripts.summarization.cli --state NY --status --watch
 python3 -m scripts.summarization.cli --state NY --phase sections --process
 ```
 
-- Uses Anthropic Batch API (Haiku, 50% savings)
+- Uses Anthropic Batch API (`claude-haiku-5-5`, 50% savings)
+- Sections that are only a history note for a repealed, expired, reserved or relocated rule get a standard summary without an LLM call (`should_skip_content` in `summarization/prompts.py`); containers are never skipped this way because they can still hold live sections
 - `--run-all-phases` handles everything: submit, poll, process, import to DB for each phase
 - Each parent phase uses child summaries as input — must run in order
-- Requires `--title <N>` to prevent accidental 50K+ doc submissions
+- Requires `--title <N>` (or an explicit `--all-titles`) to prevent accidental 50K+ doc submissions
 - Use `--dry-run` to preview what would be submitted
 - Can also be triggered as a post-pipeline step via the research pipeline CLI:
   ```bash
@@ -424,7 +425,7 @@ python3 -m scripts.summarization.recover_batches --state NY --limit 500
 
 | Cost | Time |
 |------|------|
-| ~$100/state, ~$2-5/title (Haiku) | Hours per phase (batch queue) |
+| ~$100/state, ~$2-5/title (Haiku 4.5 rates); the full Alaska code (20,411 requests) cost ~$3.30 on Haiku 5.5 | Hours per phase (batch queue); Alaska took about 1 hour for all five phases |
 
 ### Step 6b: Summarize Guidance Documents
 

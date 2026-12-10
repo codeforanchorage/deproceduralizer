@@ -35,7 +35,7 @@ from .prompts import (
 VALID_CONTEXT_MODEL_FAMILIES = {"claude"}
 
 # Model used for batch summarization
-BATCH_MODEL = "claude-haiku-4-5-20251001"
+BATCH_MODEL = "claude-haiku-5-5"
 
 
 # Section type categories (15 total)
@@ -426,7 +426,7 @@ class SummarizationBatchRunner:
             # Check if should skip
             content = doc.get("content", "")
             title = doc.get("title", "")
-            skip, reason = should_skip_content(content, title)
+            skip, reason = should_skip_content(content, title, is_container=True)
 
             if skip:
                 skipped_docs.append({
@@ -789,7 +789,7 @@ class SummarizationBatchRunner:
             doc_id = doc["document_id"]
             reason = doc.get("reason", "empty")
             summary_text = get_standard_summary(reason)
-            section_type = "reserved" if reason in ("reserved", "repealed") else "other"
+            section_type = "reserved" if reason in ("reserved", "repealed", "relocated") else "other"
 
             result_dict = {
                 "document_id": doc_id,

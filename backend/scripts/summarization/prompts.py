@@ -3,6 +3,7 @@
 Separates system prompt (cached across batch) from user prompts (per-document).
 """
 
+import re
 from typing import Optional
 
 # System prompt - cached across all batch requests via Anthropic's prompt caching
@@ -13,6 +14,8 @@ SUMMARIZATION_SYSTEM = """You are a regulatory document analyzer. For each secti
      Examples: "Limits...", "Requires...", "Establishes...", "Prohibits..."
    - Capture the PURPOSE, specific requirements/standards, and who must comply
    - Include specific numbers, deadlines, or thresholds when present
+   - Summarize the rule itself. Leave out the trailing "Notes" block: history lines
+     (effective dates, Register numbers, amendments) and "Authority:" statute lists
    - For RESERVED sections: "Reserved - no current requirements."
    - For image-only content: "Contains tabular data not available as text."
 
@@ -206,20 +209,75 @@ def build_parent_user_prompt(
     return "\n".join(parts)
 
 
-def should_skip_content(content: str, title: str = "") -> tuple[bool, Optional[str]]:
+# A document whose text is only its notes block: the heading "Notes" with
+# nothing before it. The Alaska scraper stores a section this way when the
+# source prints a history line but no body, which is how a repealed, deleted,
+# relocated or expired section appears.
+_NOTES_ONLY_PATTERN = re.compile(r'^\s*Notes\s*\n')
+
+# Status marker closing a title: "... (Repealed)", "... ((Expired))",
+# "... (Repealed and Deleted)", "... - [Reserved]", "... - Reserved"
+_TITLE_STATUS_PATTERN = re.compile(
+    r'(?:\(+\s*(repealed|reserved|deleted|relocated|expired|renumbered)\b[^()]*\)+'
+    r'|-\s*\[?(repealed|reserved|deleted|relocated|expired|renumbered)\]?)\s*$',
+    re.IGNORECASE,
+)
+
+# History line that ends a short notes block: "...; repealed 8/6/94, Register 131",
+# "Repealed 12/26/86.", "...; deleted as of Register 151"
+_NOTES_REPEAL_PATTERN = re.compile(
+    r'\brepealed\s+\d{1,2}/\d{1,2}/\d{2,4}|\bdeleted as of register\b', re.IGNORECASE
+)
+_NOTES_ONLY_MAX_LENGTH_FOR_HISTORY_MATCH = 300
+
+_STATUS_SKIP_REASONS = {
+    "reserved": "reserved",
+    "relocated": "relocated",
+    "renumbered": "relocated",
+}
+
+
+def _notes_only_skip_reason(content: str, title: str) -> Optional[str]:
+    """
+    Skip reason for a document that has notes but no body, or None to keep it.
+
+    The title or the history line must say the text is gone.
+    """
+    if not _NOTES_ONLY_PATTERN.match(content):
+        return None
+
+    title_match = _TITLE_STATUS_PATTERN.search(title.strip())
+    if title_match:
+        status = (title_match.group(1) or title_match.group(2)).lower()
+        return _STATUS_SKIP_REASONS.get(status, "repealed")
+
+    if len(content) <= _NOTES_ONLY_MAX_LENGTH_FOR_HISTORY_MATCH and _NOTES_REPEAL_PATTERN.search(content):
+        return "repealed"
+    return None
+
+
+def should_skip_content(content: str, title: str = "", is_container: bool = False) -> tuple[bool, Optional[str]]:
     """
     Check if content should be skipped (unparseable).
 
     Args:
         content: Document content
         title: Document title
+        is_container: True for a title, part, chapter or article. A container is
+            summarized from its children, and one marked repealed or deleted can
+            still have sections in force under it, so the notes-only rule is
+            for sections alone.
 
     Returns:
         Tuple of (should_skip, reason)
-        reason is one of: 'image_only', 'reserved', 'repealed', 'empty', None
+        reason is one of: 'image_only', 'reserved', 'repealed', 'relocated', 'empty', None
     """
     if not content:
         return True, "empty"
+
+    notes_only_reason = None if is_container else _notes_only_skip_reason(content, title)
+    if notes_only_reason:
+        return True, notes_only_reason
 
     content_lower = content.lower().strip()
 
@@ -257,6 +315,7 @@ STANDARD_SUMMARIES = {
     "image_only": "Contains tabular data not available as text.",
     "reserved": "Reserved - no current requirements.",
     "repealed": "Repealed - no longer in effect.",
+    "relocated": "Relocated - the text now appears elsewhere in the code.",
     "empty": "No parseable content available.",
 }
 
