@@ -4,6 +4,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Container } from './Container';
 import { JURISDICTION_CONFIG, VALID_JURISDICTIONS, JURISDICTION_STORAGE_KEY, type JurisdictionCode } from '@/types/state';
 import { useEffect, useState } from 'react';
+import { stripJurisdictionPrefix } from '@/lib/utils/jurisdiction-path';
 
 interface StateContextBarProps {
   jurisdiction: JurisdictionCode;
@@ -35,7 +36,7 @@ export function StateContextBar({ jurisdiction }: StateContextBarProps) {
 
     // Replace the jurisdiction prefix in the current path
     // e.g., /ny/browse -> /nj/browse
-    const pathWithoutJurisdiction = pathname.replace(/^\/(nyc|ny|nj)/, '');
+    const pathWithoutJurisdiction = stripJurisdictionPrefix(pathname);
     const queryString = searchParams.toString();
     const newPath = `/${newJurisdiction}${pathWithoutJurisdiction || ''}${queryString ? `?${queryString}` : ''}`;
 

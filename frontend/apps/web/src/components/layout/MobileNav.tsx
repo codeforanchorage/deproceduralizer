@@ -11,6 +11,7 @@ import {
   DrawerClose,
 } from '@/components/ui';
 import { getJurisdictionFromPathname } from '@/hooks';
+import { stripJurisdictionPrefix } from '@/lib/utils/jurisdiction-path';
 import { NAV_ITEMS, getNavHref, isNavActive, NAV_GROUPS } from '@/lib/constants/navigation';
 import { VALID_JURISDICTIONS, JURISDICTION_CONFIG } from '@/types/state';
 
@@ -30,7 +31,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
   const currentJurisdiction = getJurisdictionFromPathname(pathname);
 
   const handleStateChange = (newState: string) => {
-    const pathWithoutState = pathname.replace(/^\/(nyc|ny|nj)/, '');
+    const pathWithoutState = stripJurisdictionPrefix(pathname);
     const queryString = searchParams.toString();
     const newPath = `/${newState}${pathWithoutState || ''}${queryString ? `?${queryString}` : ''}`;
     router.push(newPath);

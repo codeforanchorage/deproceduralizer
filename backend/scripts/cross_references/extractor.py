@@ -84,6 +84,8 @@ class SourceDocContext:
     nycrr_section: Optional[str] = None
     njac_title: Optional[str] = None
     njac_chapter: Optional[str] = None
+    aac_title: Optional[str] = None
+    aac_chapter: Optional[str] = None
 
 
 @dataclass
@@ -105,6 +107,8 @@ class DocumentExtractionResult:
     total_count: int = 0
     nycrr_count: int = 0
     njac_count: int = 0
+    aac_count: int = 0
+    ak_statute_count: int = 0
     ny_short_form_count: int = 0
     same_section_count: int = 0
     guidance_count: int = 0
@@ -118,6 +122,8 @@ class DocumentExtractionResult:
         self.total_count = len(self.references)
         self.nycrr_count = sum(1 for r in self.references if r.ref_type == RefType.NYCRR)
         self.njac_count = sum(1 for r in self.references if r.ref_type == RefType.NJAC)
+        self.aac_count = sum(1 for r in self.references if r.ref_type == RefType.AAC)
+        self.ak_statute_count = sum(1 for r in self.references if r.ref_type == RefType.AK_STATUTE)
         self.ny_short_form_count = sum(1 for r in self.references if r.ref_type == RefType.NY_SHORT_FORM)
         self.same_section_count = sum(1 for r in self.references if r.ref_type == RefType.SAME_SECTION)
         self.guidance_count = sum(1 for r in self.references if r.ref_type == RefType.GUIDANCE)
@@ -135,6 +141,8 @@ class DocumentExtractionResult:
             'total_count': self.total_count,
             'nycrr_count': self.nycrr_count,
             'njac_count': self.njac_count,
+            'aac_count': self.aac_count,
+            'ak_statute_count': self.ak_statute_count,
             'ny_short_form_count': self.ny_short_form_count,
             'same_section_count': self.same_section_count,
             'guidance_count': self.guidance_count,
@@ -255,6 +263,7 @@ class ReferenceExtractor:
                 - id, title, content, state, citation (required)
                 - nycrr_title, nycrr_part, nycrr_section (optional, for NY)
                 - njac_title, njac_chapter (optional, for NJ)
+                - aac_title, aac_chapter (optional, for AK)
 
         Returns:
             List of DocumentExtractionResult objects
@@ -264,13 +273,15 @@ class ReferenceExtractor:
         for doc in documents:
             # Build source context from hierarchy columns if present
             source_context = None
-            if doc.get('nycrr_title') or doc.get('njac_title'):
+            if doc.get('nycrr_title') or doc.get('njac_title') or doc.get('aac_title'):
                 source_context = SourceDocContext(
                     nycrr_title=doc.get('nycrr_title'),
                     nycrr_part=doc.get('nycrr_part'),
                     nycrr_section=doc.get('nycrr_section'),
                     njac_title=doc.get('njac_title'),
                     njac_chapter=doc.get('njac_chapter'),
+                    aac_title=doc.get('aac_title'),
+                    aac_chapter=doc.get('aac_chapter'),
                 )
 
             result = self.extract(

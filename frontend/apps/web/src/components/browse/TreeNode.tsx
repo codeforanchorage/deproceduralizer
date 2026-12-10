@@ -172,6 +172,14 @@ export const TreeNode = memo(function TreeNode({
                 {node.nycrrPart && `Part ${node.nycrrPart}`}
               </span>
             )}
+            {/* AAC citation */}
+            {(node.aacTitle || node.aacChapter) && (
+              <span className="text-[var(--color-text-secondary)]">
+                {node.aacTitle && `Title ${node.aacTitle}`}
+                {node.aacTitle && node.aacChapter && ' · '}
+                {node.aacChapter && `Chapter ${node.aacChapter}`}
+              </span>
+            )}
             {/* Child/match counts */}
             {node.childCount > 0 && (
               <span className="ml-auto flex items-center gap-1.5">

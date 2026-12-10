@@ -13,7 +13,7 @@ Use the Read tool to read `docs/OPERATIONS.md` — it contains the complete pipe
 
 | Step | Operation | Key Command | Cost |
 |------|-----------|-------------|------|
-| 1 | Scrape regulations | `python backend/scripts/ny_regulations_scraper.py` | Free |
+| 1 | Scrape regulations | `python backend/scripts/ny_regulations_scraper.py` (`nj_`/`ak_` for New Jersey/Alaska) | Free |
 | 1b | Exclude non-regulatory | `python backend/scripts/batch_exclude_ny_sections.py` | Free |
 | 2 | Detect regulatory status | `python backend/scripts/detect_regulatory_status.py --state NY` | Free |
 | 3 | Extract definitions | `python backend/scripts/batch_definitions.py submit --state NY` | ~$10-20 |

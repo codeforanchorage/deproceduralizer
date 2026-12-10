@@ -131,6 +131,13 @@ export function StatuteDetailSidebar({
                 {statute.nyclsArticleName && ` — ${statute.nyclsArticleName}`}
               </div>
             )}
+            {/* AK-specific metadata */}
+            {statute.aksTitle && (
+              <div className="text-[var(--color-text-secondary)]">
+                AS Title {statute.aksTitle}
+                {statute.aksTitleName && ` — ${statute.aksTitleName}`}
+              </div>
+            )}
           </div>
         </Card>
 

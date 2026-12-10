@@ -24,6 +24,8 @@ class RefType(Enum):
     """Types of internal references we extract."""
     NYCRR = "nycrr"                   # New York Codes, Rules and Regulations (full-form)
     NJAC = "njac"                     # New Jersey Administrative Code (full-form)
+    AAC = "aac"                       # Alaska Administrative Code like "7 AAC 46.021"
+    AK_STATUTE = "ak_statute"         # Alaska Statutes like "AS 47.25.975"
     NY_SHORT_FORM = "ny_short_form"   # NY short-form like "section 505.14 of this Part"
     SAME_SECTION = "same_section"     # Relative refs like "(a)(1) of this section"
     GUIDANCE = "guidance"             # Guidance-to-guidance refs like "23-OCFS-ADM-15"
@@ -962,12 +964,112 @@ def parse_ny_statute_match(match: re.Match) -> Optional[PatternMatch]:
 
 
 # =============================================================================
+# ALASKA PATTERNS - Alaska Administrative Code (AAC) and Alaska Statutes (AS)
+# =============================================================================
+#
+# AAC examples we match:
+#   "7 AAC 46.021"
+#   "7 AAC 46.021(a)(3)"
+#   "18 AAC 50.040 - 18 AAC 50.060"   (each end matched separately)
+#   "7 AAC 46"                         (whole chapter)
+#   "3 AAC 306.705(b)"
+#
+# AAC citation format: [Title] AAC [Chapter].[Section]
+#   Title: 1-23; Chapter: 1-3 digits; Section: 3 digits (sometimes more)
+#
+# We normalize to: "{title} AAC {chapter}.{section}" (or "{title} AAC {chapter}").
+# Case-sensitive on purpose: the code is always written "AAC".
+
+AAC_PATTERN = re.compile(
+    r'''
+    \b(\d{1,2})                           # (1) Title
+    \s+AAC\s+
+    (\d{1,3})                              # (2) Chapter
+    (?:\.(\d{3,4}))?                       # (3) Section (absent for chapter refs)
+    (?![\d.]*\d)                           # do not stop in the middle of a number
+    ((?:\([a-zA-Z0-9]{1,4}\))*)            # (4) Subsection markers, e.g. (a)(3)(B)
+    ''',
+    re.VERBOSE
+)
+
+
+def parse_aac_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse an Alaska Administrative Code match into structured data."""
+    title, chapter, section, subsection = match.groups()
+
+    section_base = f"{chapter}.{section}" if section else chapter
+    normalized = f"{title} AAC {section_base}"
+
+    return PatternMatch(
+        ref_type=RefType.AAC,
+        raw_text=match.group(0),
+        normalized=normalized,
+        start=match.start(),
+        end=match.end(),
+        components={
+            'title': title,
+            'chapter': chapter,
+            'section': section_base + (subsection or ''),
+            'section_base': section_base,
+            'is_chapter_ref': section is None,
+            'state': 'AK',
+        }
+    )
+
+
+# Alaska Statutes examples we match:
+#   "AS 47.25.975"
+#   "AS 47.25.975(b)"
+#   "AS 44.62"            (whole chapter, e.g. the Administrative Procedure Act)
+#
+# Statute citation format: AS [Title].[Chapter].[Section]
+# Case-sensitive: lower-case "as 12.34" is ordinary prose, not a citation.
+
+AK_STATUTE_PATTERN = re.compile(
+    r'''
+    \bAS\s+
+    (\d{1,2})                              # (1) Title
+    \.(\d{2})                              # (2) Chapter
+    (?:\.(\d{3}))?                         # (3) Section (absent for chapter refs)
+    (?![\d.]*\d)
+    ((?:\([a-zA-Z0-9]{1,4}\))*)            # (4) Subsection markers
+    ''',
+    re.VERBOSE
+)
+
+
+def parse_ak_statute_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse an Alaska Statutes match into structured data."""
+    title, chapter, section, subsection = match.groups()
+
+    base = f"{title}.{chapter}.{section}" if section else f"{title}.{chapter}"
+
+    return PatternMatch(
+        ref_type=RefType.AK_STATUTE,
+        raw_text=match.group(0),
+        normalized=f"AS {base}",
+        start=match.start(),
+        end=match.end(),
+        components={
+            'title': title,
+            'chapter': chapter,
+            'section': section,
+            'subsection': subsection or None,
+            'is_chapter_ref': section is None,
+            'state': 'AK',
+        }
+    )
+
+
+# =============================================================================
 # PATTERN REGISTRY
 # =============================================================================
 
 PATTERNS: List[Tuple[re.Pattern, callable]] = [
     (NYCRR_PATTERN, parse_nycrr_match),
     (NJAC_PATTERN, parse_njac_match),
+    (AAC_PATTERN, parse_aac_match),
+    (AK_STATUTE_PATTERN, parse_ak_statute_match),
     (GUIDANCE_REF_PATTERN, parse_guidance_ref_match),
     (SSL_PATTERN, parse_ssl_match),
     (NY_STATUTE_PATTERN, parse_ny_statute_match),

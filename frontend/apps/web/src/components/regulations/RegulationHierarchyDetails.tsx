@@ -6,7 +6,8 @@ interface RegulationHierarchyDetailsProps {
   regulation: Pick<
     RegulationWithAnalysis,
     'hierarchyLevel' | 'nycrrTitle' | 'nycrrPart' | 'nycrrSection' | 'parentId' | 'hierarchyPath'
-  >;
+  > &
+    Partial<Pick<RegulationWithAnalysis, 'aacTitle' | 'aacPart' | 'aacChapter' | 'aacArticle' | 'aacSection'>>;
   /** Show all fields including parent ID and path (default: false) */
   showAllFields?: boolean;
   className?: string;
@@ -30,9 +31,10 @@ export function RegulationHierarchyDetails({
   className = '',
 }: RegulationHierarchyDetailsProps) {
   const { hierarchyLevel, nycrrTitle, nycrrPart, nycrrSection, parentId, hierarchyPath } = regulation;
+  const { aacTitle, aacPart, aacChapter, aacArticle, aacSection } = regulation;
 
   // Check if we have any data to show
-  const hasBasicData = hierarchyLevel || nycrrTitle || nycrrPart || nycrrSection;
+  const hasBasicData = hierarchyLevel || nycrrTitle || nycrrPart || nycrrSection || aacTitle;
   const hasExtendedData = parentId || hierarchyPath;
 
   if (!hasBasicData && !(showAllFields && hasExtendedData)) {
@@ -64,6 +66,21 @@ export function RegulationHierarchyDetails({
           <span className="font-medium text-[var(--color-text-secondary)]">Section:</span>
           <span className="ml-2">{nycrrSection}</span>
         </div>
+      )}
+      {/* Alaska Administrative Code: title > part > chapter > article > section */}
+      {[
+        { label: 'Title', value: aacTitle },
+        { label: 'Part', value: aacPart },
+        { label: 'Chapter', value: aacChapter },
+        { label: 'Article', value: aacArticle },
+        { label: 'Section', value: aacSection },
+      ].map(({ label, value }) =>
+        value ? (
+          <div key={`aac-${label}`}>
+            <span className="font-medium text-[var(--color-text-secondary)]">{label}:</span>
+            <span className="ml-2">{value}</span>
+          </div>
+        ) : null
       )}
       {showAllFields && parentId && (
         <div>

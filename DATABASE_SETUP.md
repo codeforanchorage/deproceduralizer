@@ -70,6 +70,8 @@ Data migration is handled automatically by the scraper scripts:
 python backend/scripts/ny_regulations_scraper.py
 # or
 python backend/scripts/nj_regulations_scraper.py
+# or
+python backend/scripts/ak_regulations_scraper.py
 ```
 
 The scrapers call `lib.migration.migrate_regulations_to_db()` which:
@@ -138,7 +140,7 @@ Beyond the core tables (`regulatory_documents`, `definitions`, `statute_referenc
 | `compliance_issue_analyses` | LLM analysis results + human review for compliance issues (one per document + issue type) |
 | `definition_document_occurrences` | Many-to-many tracking of where terms appear |
 | `incorporations_by_reference` | External standards (NFPA, ICC, ASTM) referenced in regulations |
-| `cross_references` | Internal citations between regulatory documents (NYCRR, NJAC refs) |
+| `cross_references` | Internal citations between regulatory documents (NYCRR, NJAC, AAC refs) |
 | `document_notes` | User annotations on regulations |
 | `prompt_feedback` | Feedback on LLM prompts |
 | `regulation_statute_links` | Regulation-to-statute cross-references |

@@ -16,6 +16,8 @@ const AGENCY_LIST: Array<[string, string, string]> = [
   ['NJ', 'Department of Environmental Protection', 'NJDEP'],
   ['NYC', 'Department of Health and Mental Hygiene', 'DOHMH'],
   ['NYC', 'Department of Buildings', 'DOB'],
+  ['AK', 'Department of Health', 'AKDOH'],
+  ['AK', 'Department of Environmental Conservation', 'AKDEC'],
 ];
 
 export function buildAgencies(createdAt: Date): SeedAgency[] {

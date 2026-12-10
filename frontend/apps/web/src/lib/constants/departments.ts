@@ -59,23 +59,48 @@ export const NJAC_TITLE_DEPARTMENTS: Record<string, string> = {
   '19': 'Other Agencies',
 };
 
-export function getDepartmentName(nycrrTitle: number | null, njacTitle: string | null): string {
+/**
+ * Alaska Administrative Code Title Number → Department Name mapping.
+ * Source: the AAC table of contents at akleg.gov (titles 14 and 16 are not in use).
+ * Falls back to "Title N" if unknown.
+ */
+export const AAC_TITLE_DEPARTMENTS: Record<string, string> = {
+  '1': 'General Provisions',
+  '2': 'Dept. of Administration',
+  '3': 'Dept. of Commerce, Community, and Economic Development',
+  '4': 'Dept. of Education and Early Development',
+  '5': 'Dept. of Fish and Game',
+  '6': "Governor's Office",
+  '7': 'Dept. of Health and Social Services',
+  '8': 'Dept. of Labor and Workforce Development',
+  '9': 'Dept. of Law',
+  '10': 'Dept. of Military and Veterans Affairs',
+  '11': 'Dept. of Natural Resources',
+  '12': 'Professional Regulations',
+  '13': 'Dept. of Public Safety',
+  '15': 'Dept. of Revenue',
+  '17': 'Dept. of Transportation and Public Facilities',
+  '18': 'Dept. of Environmental Conservation',
+  '19': 'Community and Regional Affairs',
+  '20': 'Miscellaneous Boards and Commissions',
+  '21': 'Ombudsman',
+  '22': 'Dept. of Corrections',
+  '23': "Office of Victims' Rights",
+};
+
+export function getDepartmentName(
+  nycrrTitle: number | null,
+  njacTitle: string | null,
+  aacTitle: string | null = null
+): string {
   if (nycrrTitle !== null) {
     return NYCRR_TITLE_DEPARTMENTS[nycrrTitle] ?? `Title ${nycrrTitle}`;
   }
   if (njacTitle !== null) {
     return NJAC_TITLE_DEPARTMENTS[njacTitle] ?? `Title ${njacTitle}`;
   }
-  return '';
-}
-
-/**
- * Look up department name from a title string and jurisdiction code.
- * NJ titles are string keys (e.g. '4A'); NY/NYC titles are parsed to integers.
- */
-export function getDepartmentNameByTitle(title: string, jurisdiction: 'ny' | 'nj' | 'nyc'): string {
-  if (jurisdiction === 'nj') {
-    return NJAC_TITLE_DEPARTMENTS[title] ?? `Title ${title}`;
+  if (aacTitle !== null) {
+    return AAC_TITLE_DEPARTMENTS[aacTitle] ?? `Title ${aacTitle}`;
   }
-  return NYCRR_TITLE_DEPARTMENTS[parseInt(title, 10)] ?? `Title ${title}`;
+  return '';
 }

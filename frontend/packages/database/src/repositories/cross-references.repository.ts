@@ -3,7 +3,7 @@ import { BaseRepository } from './base.repository';
 import { crossReferences, CrossReference, RefType } from '../schema/cross-references';
 import { regulatoryDocuments } from '../schema/regulatory-documents';
 import { guidanceDocuments } from '../schema/guidance-documents';
-import { JurisdictionCode, normalizeJurisdiction } from '../schema/constants';
+import { JurisdictionCode, VALID_JURISDICTIONS, normalizeJurisdiction } from '../schema/constants';
 
 /**
  * Cross-reference with target document info (for outgoing refs display)
@@ -253,7 +253,7 @@ export interface CrossRefActiveFilters {
 }
 
 /** Allowlist of valid ref_type values for server-side validation */
-const VALID_REF_TYPES = new Set(['nycrr', 'njac', 'ny_short_form', 'same_section', 'guidance', 'form', 'ssl', 'ny_statute']);
+const VALID_REF_TYPES = new Set(['nycrr', 'njac', 'aac', 'ny_short_form', 'same_section', 'guidance', 'form', 'ssl', 'ny_statute', 'ak_statute']);
 
 /** Shared filter condition builder for cross-reference queries */
 function buildCrossRefFilterConditions(options: {
@@ -616,36 +616,39 @@ export class CrossReferencesRepository extends BaseRepository {
   async getReferenceGraph(jurisdiction: JurisdictionCode, level: GraphLevel = 'title'): Promise<ReferenceEdge[]> {
     const stateUpper = normalizeJurisdiction(jurisdiction);
 
-    const VALID_JURISDICTIONS_UPPER = ['NY', 'NJ', 'NYC'] as const;
-    if (!VALID_JURISDICTIONS_UPPER.includes(stateUpper as any)) {
+    // stateUpper is interpolated into raw SQL below, so re-check it at runtime.
+    if (!VALID_JURISDICTIONS.some((code) => normalizeJurisdiction(code) === stateUpper)) {
       throw new Error(`Invalid jurisdiction: ${stateUpper}`);
     }
 
     // Build level-specific column expressions
-    // NJ uses njac_*, NY uses nycrr_*
+    // NJ uses njac_*, NY uses nycrr_*, AK uses aac_*.
+    // AK has no level called "part" below chapter: its part sits above chapter, so the
+    // 'chapter' graph level groups AK by aac_part and the finer 'part' level by aac_chapter
+    // (the unit AK citations name, like a NYCRR Part).
     const levelColumns = {
       title: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title)`,
-        name: `COALESCE(src.nycrr_title_name, src.njac_title_name, 'Title ' || COALESCE(src.nycrr_title::text, src.njac_title))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title)`,
-        tgtName: `COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title))`,
-        filter: `(src.nycrr_title IS NOT NULL OR src.njac_title IS NOT NULL) AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title)`,
+        name: `COALESCE(src.nycrr_title_name, src.njac_title_name, src.aac_title_name, 'Title ' || COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title)`,
+        tgtName: `COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title))`,
+        filter: `(src.nycrr_title IS NOT NULL OR src.njac_title IS NOT NULL OR src.aac_title IS NOT NULL) AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL)`,
         minCount: 1,
       },
       chapter: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title) || ':' || COALESCE(src.nycrr_chapter, src.njac_chapter, '')`,
-        name: `COALESCE(src.nycrr_chapter_name, src.njac_chapter_name, 'Ch ' || COALESCE(src.nycrr_chapter, src.njac_chapter, ''))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title) || ':' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, '')`,
-        tgtName: `COALESCE(tgt.nycrr_chapter_name, tgt.njac_chapter_name, 'Ch ' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, ''))`,
-        filter: `(src.nycrr_chapter IS NOT NULL OR src.njac_chapter IS NOT NULL) AND (tgt.nycrr_chapter IS NOT NULL OR tgt.njac_chapter IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title) || ':' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, '')`,
+        name: `COALESCE(src.nycrr_chapter_name, src.njac_chapter_name, src.aac_part_name, 'Ch ' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, ''))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) || ':' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, '')`,
+        tgtName: `COALESCE(tgt.nycrr_chapter_name, tgt.njac_chapter_name, tgt.aac_part_name, 'Ch ' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, ''))`,
+        filter: `(src.nycrr_chapter IS NOT NULL OR src.njac_chapter IS NOT NULL OR src.aac_part IS NOT NULL) AND (tgt.nycrr_chapter IS NOT NULL OR tgt.njac_chapter IS NOT NULL OR tgt.aac_part IS NOT NULL)`,
         minCount: 1,
       },
       part: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title) || ':' || COALESCE(src.nycrr_part, src.njac_subchapter, '')`,
-        name: `COALESCE(src.nycrr_part_name, src.njac_subchapter_name, 'Part ' || COALESCE(src.nycrr_part, src.njac_subchapter, ''))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title) || ':' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, '')`,
-        tgtName: `COALESCE(tgt.nycrr_part_name, tgt.njac_subchapter_name, 'Part ' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, ''))`,
-        filter: `(src.nycrr_part IS NOT NULL OR src.njac_subchapter IS NOT NULL) AND (tgt.nycrr_part IS NOT NULL OR tgt.njac_subchapter IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title) || ':' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, '')`,
+        name: `COALESCE(src.nycrr_part_name, src.njac_subchapter_name, src.aac_chapter_name, 'Part ' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, ''))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) || ':' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, '')`,
+        tgtName: `COALESCE(tgt.nycrr_part_name, tgt.njac_subchapter_name, tgt.aac_chapter_name, 'Part ' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, ''))`,
+        filter: `(src.nycrr_part IS NOT NULL OR src.njac_subchapter IS NOT NULL OR src.aac_chapter IS NOT NULL) AND (tgt.nycrr_part IS NOT NULL OR tgt.njac_subchapter IS NOT NULL OR tgt.aac_chapter IS NOT NULL)`,
         minCount: 1,
       },
       section: {
@@ -929,8 +932,8 @@ export class CrossReferencesRepository extends BaseRepository {
       SELECT
         'g-agency:' || gd.agency as source_id,
         gd.agency as source_name,
-        COALESCE(tgt.nycrr_title::text, tgt.njac_title) as target_id,
-        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title)) as target_name,
+        COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) as target_id,
+        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title)) as target_name,
         COUNT(*)::int as ref_count
       FROM cross_references cr
       JOIN guidance_documents gd ON cr.source_guidance_id = gd.id
@@ -939,9 +942,9 @@ export class CrossReferencesRepository extends BaseRepository {
         AND cr.source_guidance_id IS NOT NULL
         AND cr.target_document_id IS NOT NULL
         AND cr.is_resolved = true
-        AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL)
-      GROUP BY gd.agency, COALESCE(tgt.nycrr_title::text, tgt.njac_title),
-        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title))
+        AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL)
+      GROUP BY gd.agency, COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title),
+        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title))
       HAVING COUNT(*) >= 1
       ORDER BY ref_count DESC
       LIMIT 500

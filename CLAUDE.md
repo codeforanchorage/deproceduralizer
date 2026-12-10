@@ -64,8 +64,9 @@ When working on the Next.js frontend, follow these patterns:
 ## Backend Patterns
 
 ### Jurisdiction Model
-- The `jurisdiction` column stores jurisdiction codes: `NY` (New York State), `NJ` (New Jersey), `NYC` (New York City)
+- The `jurisdiction` column stores jurisdiction codes: `NY` (New York State), `NJ` (New Jersey), `NYC` (New York City), `AK` (Alaska)
 - NYC is a sub-state jurisdiction — its regulations (RCNY) and statutes (Charter + Admin Code) use `jurisdiction = 'NYC'`
+- Alaska regulations are the Alaska Administrative Code (`aac_*` columns, cited `7 AAC 46.021`); Alaska Statutes use `aks_*` columns (cited `AS 47.25.975`) and are loaded by `backend/scripts/ak_statutes.py` from a local `law.sqlite` snapshot, not scraped
 - **Backend**: Import from `lib.jurisdictions` — `JurisdictionCode`, `VALID_JURISDICTIONS`, `VALID_JURISDICTIONS_LOWER`, `jurisdiction_prefix()`, `title_column_for_jurisdiction()`, `jurisdiction_validator()`
 - **Frontend**: Use `DEFAULT_JURISDICTION` from `types/state.ts` and `VALID_JURISDICTIONS` from constants
 - Never hardcode jurisdiction lists (`choices=['NJ','NY']`) or prefix mappings (`'njac' if state == 'nj' else 'nycrr'`) — use the shared helpers

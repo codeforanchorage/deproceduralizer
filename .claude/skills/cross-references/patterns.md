@@ -20,6 +20,22 @@
 
 **Resolution:** Direct lookup using `nycrr_title` + `nycrr_section`
 
+### AAC (Full-form Alaska)
+
+`{title} AAC {chapter}.{section}`, case-sensitive. Normalized to `7 AAC 46.021`; trailing subsection markers are kept in `raw_text` only.
+
+- `7 AAC 46.021`
+- `3 AAC 306.705(b)(2)(A)` → `3 AAC 306.705`
+- `18 AAC 50` (chapter reference, `is_chapter_ref`)
+
+Resolution: exact section, then the chapter container (chapter numbers are compared without leading zeros).
+
+### Alaska Statutes
+
+`AS {title}.{chapter}.{section}`, case-sensitive so prose "as 12.34" is ignored. Stored with ref type `ak_statute`; not resolved in `cross_references`. `backend/scripts/ak_statutes.py` reuses this pattern to link regulations to statute rows in `regulation_statute_links`.
+
+- `AS 47.25.975`, `AS 47.25.975(b)`, `AS 44.62` (chapter)
+
 ### NJAC (Full-form New Jersey)
 
 **Pattern:** `N.J.A.C. {title}:{chapter}-{section}`

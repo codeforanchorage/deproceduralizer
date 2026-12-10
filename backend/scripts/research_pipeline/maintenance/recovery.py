@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from lib.db import get_db_connection
+from lib.jurisdictions import title_column_for_jurisdiction
 from scripts.research_pipeline.db.document_queries import build_match_info
 from scripts.research_pipeline.ids import make_custom_id
 from scripts.research_pipeline.models.llm_outputs import Tier1Output, Tier2Output
@@ -119,13 +120,8 @@ async def retry_failed_tier3(
         params.extend(issue_types)
 
     if title:
-        state_upper = jurisdiction.upper() if jurisdiction else ""
-        if state_upper == "NY":
-            query += " AND rd.nycrr_title = %s"
-        elif state_upper == "NYC":
-            query += " AND rd.rcny_title = %s"
-        else:
-            query += " AND rd.njac_title = %s"
+        # Default to NJ when no jurisdiction is given (historical behaviour).
+        query += f" AND rd.{title_column_for_jurisdiction(jurisdiction or 'NJ')} = %s"
         params.append(title)
 
     query += " ORDER BY cia.document_id"
@@ -410,13 +406,8 @@ async def rerun_placeholder_tier2(
         params.extend(issue_types)
 
     if title:
-        state_upper = jurisdiction.upper() if jurisdiction else ""
-        if state_upper == "NY":
-            query += " AND rd.nycrr_title = %s"
-        elif state_upper == "NYC":
-            query += " AND rd.rcny_title = %s"
-        else:
-            query += " AND rd.njac_title = %s"
+        # Default to NJ when no jurisdiction is given (historical behaviour).
+        query += f" AND rd.{title_column_for_jurisdiction(jurisdiction or 'NJ')} = %s"
         params.append(title)
 
     query += " ORDER BY cia.document_id"

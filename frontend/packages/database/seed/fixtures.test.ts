@@ -6,6 +6,8 @@ import {
   NJ_TIER3_ALL_FALSE_MIN, NY_REGULATION_BURDENSOME_MIN, NY_GUIDANCE_BURDENSOME_MIN,
 } from './compliance';
 import { BARRIER_HIGH_COMPLEXITY_MIN, NY_BARRIER_PART_MIN } from './barriers';
+import { AK_FINES_COUNT } from './fines';
+import { AK_GUIDANCE_COUNT } from './guidance-documents';
 
 /**
  * These invariants are what the Playwright suite depends on. If a repository
@@ -33,6 +35,7 @@ describe('seed fixtures', () => {
     expect(titles.filter((t) => t.jurisdiction === 'NY').length).toBeGreaterThan(0);
     expect(titles.filter((t) => t.jurisdiction === 'NJ').length).toBeGreaterThan(0);
     expect(titles.filter((t) => t.jurisdiction === 'NYC').length).toBeGreaterThan(0);
+    expect(titles.filter((t) => t.jurisdiction === 'AK').length).toBeGreaterThan(0);
     for (const t of titles) {
       expect(t.directChildCount).toBeGreaterThan(0);
       expect(t.descendantCount).toBeGreaterThan(t.directChildCount!);
@@ -144,5 +147,40 @@ describe('seed fixtures', () => {
     expect(nyRefs.length).toBeGreaterThanOrEqual(1000);
     expect(nyRefs.some((r) => r.isResolved) && nyRefs.some((r) => !r.isResolved)).toBe(true);
     expect(njDocs.length).toBeGreaterThan(0);
+  });
+
+  it('builds the Alaska tree as title > part > chapter > section with AAC citations', () => {
+    const { titles, parts, chapters, sections } = f.tree.ak;
+    expect(titles).toHaveLength(1);
+    expect(parts.every((p) => p.parentId === titles[0].id && p.aacPart != null)).toBe(true);
+    expect(chapters.length).toBeGreaterThan(1);
+    expect(chapters.every((c) => c.parentId === parts[0].id && c.aacChapter != null)).toBe(true);
+    const chapterById = new Map(chapters.map((c) => [c.id, c]));
+    expect(sections.length).toBeGreaterThanOrEqual(20);
+    for (const s of sections) {
+      const chapter = chapterById.get(s.parentId!);
+      expect(chapter).toBeDefined();
+      // aac_section carries its chapter: "46.010" is section 010 of chapter 46.
+      expect(s.aacSection).toMatch(new RegExp(`^${chapter!.aacChapter}\\.\\d{3}$`));
+      expect(s.citation).toBe(`${s.aacTitle} AAC ${s.aacSection}`);
+      expect(s.url).toContain('/regulations/alaska/');
+    }
+    const akDocs = f.regulatoryDocuments.filter((d) => d.jurisdiction === 'AK');
+    expect(akDocs).toHaveLength(titles.length + parts.length + chapters.length + sections.length);
+    // No other jurisdiction's columns leak onto Alaska rows.
+    expect(akDocs.every((d) => d.nycrrTitle == null && d.njacTitle == null && d.rcnyTitle == null)).toBe(true);
+  });
+
+  it('seeds Alaska agencies, guidance and fines', () => {
+    const akAgencies = f.agencies.filter((a) => a.jurisdiction === 'AK');
+    expect(akAgencies.length).toBeGreaterThan(0);
+    expect(akAgencies.every((a) => a.level === 'state')).toBe(true);
+    expect(f.guidanceDocuments.filter((g) => g.jurisdiction === 'AK')).toHaveLength(AK_GUIDANCE_COUNT);
+    const akFines = f.finesFeesPenalties.filter((x) => x.jurisdiction === 'AK');
+    expect(akFines).toHaveLength(AK_FINES_COUNT);
+    const akSectionIds = new Set(f.tree.ak.sections.map((s) => s.id));
+    const akAgencyIds = new Set(akAgencies.map((a) => a.id));
+    expect(akFines.every((x) => akSectionIds.has(x.documentId!) && akAgencyIds.has(x.agencyId!))).toBe(true);
+    expect(akFines.every((x) => x.jurisdictionLevel === 'state')).toBe(true);
   });
 });

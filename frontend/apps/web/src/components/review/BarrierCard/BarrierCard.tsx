@@ -7,7 +7,7 @@ import { Badge, SeverityBadge, Tag, Button } from '@/components/ui';
 import { SectionTypeBadge } from '@/components/ui/SectionTypeBadge';
 import { MetadataIndicators } from '@/components/ui/MetadataIndicators';
 import { ClickableTag } from '@/components/tags/ClickableTag';
-import { formatNycrrCitation } from '@/lib/formatters/nycrr';
+import { formatStateCitation } from '@/lib/formatters/citations';
 import { CardWrapper, HierarchyBreadcrumbsInline, CornellLink, RegulationTextViewer, HierarchyTreeView } from '../shared';
 import { BARRIER_CATEGORY_LABELS } from '@/lib/constants/barrier';
 import { getComplexityVariant, formatLabel } from '@/types/regulation';
@@ -186,11 +186,7 @@ export const BarrierCard = forwardRef<HTMLDivElement, BarrierCardProps>(
 function RegulationContext({ issue, state }: { issue: BarrierCardProps['issue']; state: string }) {
   if (!issue.regulation) return null;
 
-  const nycrrCitation = formatNycrrCitation(
-    issue.regulation.nycrrTitle,
-    issue.regulation.nycrrPart,
-    issue.regulation.nycrrSection
-  );
+  const citation = formatStateCitation(state, issue.regulation);
 
   return (
     <>
@@ -225,8 +221,8 @@ function RegulationContext({ issue, state }: { issue: BarrierCardProps['issue'];
           href={`/${state.toLowerCase()}/regulations/${issue.regulation.id}`}
           className="text-[var(--color-link)] hover:text-[var(--color-link-hover)] hover:underline"
         >
-          {nycrrCitation && <span className="font-mono">{nycrrCitation}</span>}
-          {nycrrCitation && issue.regulation.title && ' - '}
+          {citation && <span className="font-mono">{citation}</span>}
+          {citation && issue.regulation.title && ' - '}
           <span>{issue.regulation.title}</span>
         </Link>
       </div>

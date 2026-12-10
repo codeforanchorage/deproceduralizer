@@ -29,8 +29,8 @@ class JurisdictionConfig:
     Regulations are queried from the regulatory_documents table in the database.
 
     Attributes:
-        jurisdiction_code: Jurisdiction code ('NJ', 'NY', or 'NYC')
-        citation_prefix: Prefix for database fields ('njac', 'nycrr', or 'rcny')
+        jurisdiction_code: Jurisdiction code ('NJ', 'NY', 'NYC', or 'AK')
+        citation_prefix: Prefix for database fields ('njac', 'nycrr', 'rcny', or 'aac')
         statute_file: Optional path to statute JSON file (local file for now)
         statute_pattern: Optional regex pattern for extracting statute citations
         statute_citation_prefix: Human-readable prefix for statute citations
@@ -79,6 +79,14 @@ JURISDICTIONS: dict[str, JurisdictionConfig] = {
     'nyc': JurisdictionConfig(
         jurisdiction_code='NYC',
         citation_prefix='rcny',
+        statute_file=None,
+        statute_pattern=None,
+        statute_citation_prefix=None,
+    ),
+    'ak': JurisdictionConfig(
+        jurisdiction_code='AK',
+        citation_prefix='aac',
+        # Alaska Statutes live in the statutes table (ak_statutes.py), not a statute file
         statute_file=None,
         statute_pattern=None,
         statute_citation_prefix=None,

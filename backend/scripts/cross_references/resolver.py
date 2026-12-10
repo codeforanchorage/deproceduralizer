@@ -56,6 +56,7 @@ class ReferenceResolver:
         # Caches: citation_string -> ResolvedTarget
         self.nycrr_cache: Dict[str, ResolvedTarget] = {}
         self.njac_cache: Dict[str, ResolvedTarget] = {}
+        self.aac_cache: Dict[str, ResolvedTarget] = {}
 
         self._build_caches()
 
@@ -149,6 +150,42 @@ class ReferenceResolver:
                 self.njac_cache[chapter_key] = target
 
         print(f"  NJAC cache: {len(self.njac_cache)} entries")
+
+        # AAC cache (Alaska), keyed by "{title} AAC {chapter}.{section}" and,
+        # for chapter-level refs, "{title} AAC {chapter}"
+        cursor = self.conn.execute("""
+            SELECT
+                id,
+                title,
+                citation,
+                hierarchy_level,
+                aac_title,
+                aac_chapter,
+                aac_section
+            FROM regulatory_documents
+            WHERE jurisdiction = 'AK'
+              AND aac_title IS NOT NULL
+              AND aac_chapter IS NOT NULL
+        """)
+
+        for row in cursor:
+            doc_id, title, citation, level, aac_title, aac_chapter, aac_section = row
+
+            target = ResolvedTarget(
+                document_id=doc_id,
+                title=title or "",
+                citation=citation,
+                hierarchy_level=level
+            )
+
+            if aac_section:
+                self.aac_cache[f"{aac_title} AAC {aac_section}"] = target
+            elif level == 'chapter':
+                # Chapter numbers are zero-padded in headings ("Chapter 05")
+                # but not in citations ("7 AAC 05.010" / "7 AAC 5")
+                self.aac_cache[f"{aac_title} AAC {aac_chapter.lstrip('0') or '0'}"] = target
+
+        print(f"  AAC cache: {len(self.aac_cache)} entries")
         print()
 
     def resolve(
@@ -172,6 +209,8 @@ class ReferenceResolver:
             target = self._resolve_nycrr(ref.normalized_citation)
         elif ref.ref_type == RefType.NJAC:
             target = self._resolve_njac(ref.normalized_citation)
+        elif ref.ref_type == RefType.AAC:
+            target = self._resolve_aac(ref.normalized_citation)
         elif ref.ref_type == RefType.NY_SHORT_FORM:
             target = self._resolve_ny_short_form(ref, source_context)
         elif ref.ref_type == RefType.SAME_SECTION:
@@ -248,6 +287,23 @@ class ReferenceResolver:
             chapter_key = match.group(1)
             if chapter_key in self.njac_cache:
                 return self.njac_cache[chapter_key]
+
+        return None
+
+    def _resolve_aac(self, citation: str) -> Optional[ResolvedTarget]:
+        """
+        Resolve an Alaska Administrative Code citation with fallbacks.
+
+        Fallback order:
+        1. Exact match: "7 AAC 46.021" (section) or "7 AAC 46" (chapter)
+        2. Chapter level: "7 AAC 46.021" -> "7 AAC 46"
+        """
+        if citation in self.aac_cache:
+            return self.aac_cache[citation]
+
+        match = re.match(r'(\d+) AAC 0*(\d+)', citation)
+        if match:
+            return self.aac_cache.get(f"{match.group(1)} AAC {match.group(2)}")
 
         return None
 

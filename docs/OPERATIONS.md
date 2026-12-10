@@ -34,7 +34,7 @@ Separate pipeline:
 
 ## Full State Analysis (e.g., NY)
 
-Replace `NY`/`ny` with `NJ`/`nj` for New Jersey or `NYC`/`nyc` for New York City. All commands run from the project root unless noted.
+Replace `NY`/`ny` with `NJ`/`nj` for New Jersey, `NYC`/`nyc` for New York City, or `AK`/`ak` for Alaska. All commands run from the project root unless noted.
 
 ### Step 1: Scrape Regulations
 
@@ -47,6 +47,36 @@ python backend/scripts/ny_regulations_scraper.py
 - Automatically runs `migrate_regulations_to_db()` + `refresh_all_stats()`
 - Progress tracked in `progress.json`, `failed_urls.json`, `scraped_from_urls.json`
 - Use `--fresh` to clear progress and start over
+
+For Alaska (Alaska Administrative Code, also from Cornell LII):
+```bash
+python backend/scripts/ak_regulations_scraper.py           # full scrape → DB
+python backend/scripts/ak_regulations_scraper.py --test    # first 100 pages only
+```
+
+- Cache in `data/ak_scraped_data/`; hierarchy is title → part → chapter → article → section
+- After migration it also fills `citation` (`7 AAC 46.021`), `level_identifier` and `short_title`
+- Each section's content ends with a `Notes` block holding its history line and `Authority: AS ...` list; a repealed section is the notes alone
+- Requires migration `0089_add_alaska_support.sql`
+- Statute mandate checks do not run for AK (they are NY only)
+
+A capped run (`--test`, `--small`, `--max-pages`) skips the stale-document cleanup, so it never deletes documents outside the pages it fetched.
+
+For Alaska Statutes (run after the AK regulations scrape so links can be made):
+```bash
+python backend/scripts/ak_statutes.py --snapshot /path/to/law.sqlite   # snapshot → JSON → DB → links
+python backend/scripts/ak_statutes.py --parse-only                     # snapshot → data/ak_statutes_complete.json only
+python backend/scripts/ak_statutes.py --links-only                     # redo regulation → statute links
+python backend/scripts/ak_statutes.py --find 47.25.975                 # look up one statute in the JSON
+```
+
+- **Nothing is downloaded.** akleg.gov, the only free publisher of the Alaska Statutes, answers automated clients with a Cloudflare challenge, so the loader reads a local snapshot instead: the `law.sqlite` file built by the Code for Anchorage `alaska-leg-mcp` project (tables `sections` and `chapters`, `kind = 'statutes'`). It is opened read-only.
+- Snapshot location, in order: `--snapshot`, `$AK_LAW_SNAPSHOT`, `data/ak_law/law.sqlite`
+- Loads sections into `statutes` (`jurisdiction = 'AK'`, citation `47.25.975`), creates title (`title:47`) and chapter (`47.25`) containers, sets `parent_id`
+- Repealed, renumbered and not-published sections are loaded too, with a bracketed marker as content when the snapshot has no text
+- Links: scans AK regulation sections for `AS` citations and upserts `regulation_statute_links`. Citations in a section's `Authority:` note become `enabling_authority`; a missing section in a known chapter is `obsolete`; reviewed links are never overwritten
+- Upserts throughout, so re-running after a snapshot refresh updates rows in place
+- Other flags: `--skip-parse`, `--skip-db`, `--hierarchy-only`
 
 For NJ statutes (separate from NJAC regulations):
 ```bash
@@ -315,15 +345,16 @@ python backend/scripts/backfill_definition_scope.py --state NY
 cd backend/scripts
 python3 -m cross_references.run_extraction --state NY --output db
 python3 -m cross_references.run_extraction --state NYC --output db   # RCNY → NYCRR links
+python3 -m cross_references.run_extraction --state AK --output db    # AAC → AAC links
 ```
 
 - Extracts internal citations between regulatory documents (e.g., "18 NYCRR 505.14", "section 624.8 of this Part")
 - Regex-based detection → resolution to target document IDs
-- Reference types: NYCRR, NJAC, NY short-form, same-section
+- Reference types: NYCRR, NJAC, AAC, NY short-form, same-section, Alaska Statutes (`AS 47.25.975`, recorded in `cross_references` unresolved; `ak_statutes.py` links them in `regulation_statute_links`)
 - NYC mode: scans RCNY text for NYCRR citations, resolves against NY regulation documents
 - Use `--limit 50` to test on a subset, `--dry-run` to preview without writing
 - Use `--output json` to save results to file instead of DB, `--output console` for quick summary
-- Can filter by title: `--title 18` (NYCRR title for NY, RCNY title for NYC)
+- Can filter by title: `--title 18` (NYCRR title for NY, RCNY title for NYC, AAC title for AK)
 
 | Cost | Time |
 |------|------|
@@ -956,6 +987,7 @@ These scripts help plan runs without making API calls or writing to the database
 |-----------|----------|
 | `data/scraped_data/` | NY scrape cache + progress files |
 | `data/nj_scraped_data/` | NJ scrape cache + progress files |
+| `data/ak_scraped_data/` | AK scrape cache + progress files |
 | `data/outputs/batches/` | Batch processing results by issue type |
 | `backend/summaries_staging/` | Summarization batch results before DB import |
 
@@ -1080,8 +1112,10 @@ Costs depend on document count and average length. NY and NJ each have ~60K regu
 | NY (NYCRR) | `regulatory_documents` | ~61,540 | Cornell Law scraper |
 | NJ (NJAC) | `regulatory_documents` | ~60,000 | NJ.gov scraper |
 | NYC (RCNY) | `regulatory_documents` | 7,777 | ALP XML export |
+| AK (AAC) | `regulatory_documents` | not yet scraped | Cornell Law scraper |
 | NY statutes | `statutes` | 41,348 | OpenLegislation API (94 laws) |
 | NJ statutes | `statutes` | ~16,000 | NJ.gov scraper |
+| AK statutes | `statutes` | 20,949 sections in the 2025 edition snapshot (not yet loaded) | Local `law.sqlite` snapshot |
 | NYC Charter | `statutes` | 850 | Local HTML |
 | NYC Admin Code | `statutes` | 10,241 | Local HTML |
 

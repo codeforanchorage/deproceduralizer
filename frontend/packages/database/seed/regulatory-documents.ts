@@ -1,5 +1,5 @@
 import type { NewRegulatoryDocument } from '../src/schema';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 import { sectionContent, summary } from './text';
 
 /** A document with its id fixed up front so other tables can reference it. */
@@ -14,6 +14,7 @@ export interface DocumentTree {
   ny: { titles: SeedDocument[]; parts: SeedDocument[]; sections: SeedDocument[] };
   nj: { titles: SeedDocument[]; chapters: SeedDocument[]; subchapters: SeedDocument[]; sections: SeedDocument[] };
   nyc: { titles: SeedDocument[]; chapters: SeedDocument[]; sections: SeedDocument[] };
+  ak: { titles: SeedDocument[]; parts: SeedDocument[]; chapters: SeedDocument[]; sections: SeedDocument[] };
 }
 
 /** The hard-coded NJ section id that smoke.spec.ts visits directly. */
@@ -68,6 +69,16 @@ const NJ_TITLES: Array<{ number: string; name: string; chapters: string[] }> = [
 ];
 
 const SUBCHAPTER_NAMES = ['General Provisions', 'Licensure', 'Enforcement'];
+
+/**
+ * Alaska draws from its own stream so that adding it left every other
+ * jurisdiction's fixtures (and the invariants tuned against them) unchanged.
+ */
+const AK_SEED = 49_1959;
+const AK_TITLE = { number: '7', name: 'Health and Social Services' };
+const AK_PART = { number: '3', name: 'Public Assistance and Medical Assistance' };
+const AK_CHAPTERS: Array<[string, string]> = [['37', 'Public Assistance'], ['46', 'Food Stamp Program']];
+const AK_SECTIONS_PER_CHAPTER = 15;
 
 function makeContent(rng: Rng, topic: string, planted: string[]): string {
   return `${topic}.\n\n${sectionContent(rng, planted)}`;
@@ -252,7 +263,68 @@ export function buildRegulatoryDocuments(rng: Rng, createdAt: Date): DocumentTre
   }
   all.push(...nyc.titles, ...nyc.chapters, ...nyc.sections);
 
-  return { all, ny, nj, nyc };
+  // ---- Alaska (ids from 250000): title > part > chapter > section ----------
+  const ak: DocumentTree['ak'] = { titles: [], parts: [], chapters: [], sections: [] };
+  const akRng = new Rng(AK_SEED);
+  const akUrl = `https://regulations.example.test/regulations/alaska`;
+  const akTitleFields = { aacTitle: AK_TITLE.number, aacTitleName: AK_TITLE.name };
+  const akPartFields = { ...akTitleFields, aacPart: AK_PART.number, aacPartName: AK_PART.name };
+  let akId = 250000;
+  let akSource = 0;
+  ak.titles.push({
+    ...base, id: akId++, sourceIndex: akSource++, jurisdiction: 'AK',
+    title: `Title ${AK_TITLE.number} - ${AK_TITLE.name}`, hierarchyLevel: 'title', hierarchyPath: `Title ${AK_TITLE.number}`,
+    parentId: null, ...akTitleFields,
+    citation: `${AK_TITLE.number} AAC`, levelIdentifier: AK_TITLE.number, shortTitle: AK_TITLE.name,
+    url: `${akUrl}/title-${AK_TITLE.number}`,
+    content: `Title ${AK_TITLE.number} of the Alaska Administrative Code: ${AK_TITLE.name}.`,
+  });
+  ak.parts.push({
+    ...base, id: akId++, sourceIndex: akSource++, jurisdiction: 'AK',
+    title: `Part ${AK_PART.number} - ${AK_PART.name}`, hierarchyLevel: 'part',
+    hierarchyPath: `Title ${AK_TITLE.number} > Part ${AK_PART.number}`, parentId: ak.titles[0].id, ...akPartFields,
+    citation: `${AK_TITLE.number} AAC Part ${AK_PART.number}`, levelIdentifier: AK_PART.number, shortTitle: AK_PART.name,
+    url: `${akUrl}/title-${AK_TITLE.number}/part-${AK_PART.number}`,
+    content: `Part ${AK_PART.number}: ${AK_PART.name}.`,
+  });
+  for (const [chapterNumber, chapterName] of AK_CHAPTERS) {
+    ak.chapters.push({
+      ...base, id: akId++, sourceIndex: akSource++, jurisdiction: 'AK',
+      title: `Chapter ${chapterNumber} - ${chapterName}`, hierarchyLevel: 'chapter',
+      hierarchyPath: `${ak.parts[0].hierarchyPath} > Chapter ${chapterNumber}`, parentId: ak.parts[0].id,
+      ...akPartFields, aacChapter: chapterNumber, aacChapterName: chapterName,
+      citation: `${AK_TITLE.number} AAC ${chapterNumber}`, levelIdentifier: chapterNumber, shortTitle: chapterName,
+      url: `${akUrl}/title-${AK_TITLE.number}/part-${AK_PART.number}/chapter-${chapterNumber}`,
+      content: `Chapter ${chapterNumber}: ${chapterName}.`,
+    });
+  }
+  for (const chapter of ak.chapters) {
+    for (let s = 1; s <= AK_SECTIONS_PER_CHAPTER; s++) {
+      // AAC sections are "chapter.NNN", numbered in tens: 46.010, 46.020, ...
+      const sectionNumber = `${chapter.aacChapter}.${String(s * 10).padStart(3, '0')}`;
+      const citation = `${AK_TITLE.number} AAC ${sectionNumber}`;
+      const topic = SECTION_TOPICS[(s * 7 + ak.sections.length) % SECTION_TOPICS.length];
+      ak.sections.push({
+        ...base, id: akId++, sourceIndex: akSource++, jurisdiction: 'AK',
+        title: `${citation} - ${topic}`, hierarchyLevel: 'section',
+        hierarchyPath: `${chapter.hierarchyPath} > ${citation}`, parentId: chapter.id,
+        ...akPartFields, aacChapter: chapter.aacChapter, aacChapterName: chapter.aacChapterName,
+        aacSection: sectionNumber, aacSectionName: topic,
+        citation, levelIdentifier: sectionNumber, shortTitle: topic,
+        url: `${akUrl}/${AK_TITLE.number}-AAC-${sectionNumber}`,
+        content: makeContent(akRng, topic, []),
+        summary: summary(akRng, topic),
+        sectionType: SECTION_TYPES[ak.sections.length % SECTION_TYPES.length],
+        keywords: [topic.toLowerCase()],
+        appliesTo: ['recipients'],
+        hasForm: false,
+        hasIbr: false,
+      });
+    }
+  }
+  all.push(...ak.titles, ...ak.parts, ...ak.chapters, ...ak.sections);
+
+  return { all, ny, nj, nyc, ak };
 }
 
 /**

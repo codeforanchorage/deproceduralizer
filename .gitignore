@@ -14,6 +14,12 @@ ny_regulations_from_cache.json
 nj_regulations_complete.json
 nj_regulations_from_cache.json
 nj_statutes_complete.json
+ak_regulations_complete.json
+ak_regulations_from_cache.json
+ak_statutes_complete.json
+data/ak_scraped_data/
+data/ak_individual_regulations/
+data/ak_law/
 ny_statutes_complete.json
 rcny_regulations_complete.json
 nyc_health_code_complete.json

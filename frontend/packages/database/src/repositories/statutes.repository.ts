@@ -46,6 +46,12 @@ export interface StatuteWithLinks {
   nyclsArticleName: string | null;
   nyclsSection: string | null;
   nyclsSectionName: string | null;
+  aksTitle: string | null;
+  aksTitleName: string | null;
+  aksChapter: string | null;
+  aksChapterName: string | null;
+  aksSection: string | null;
+  aksSectionName: string | null;
   regulationLinks: StatuteRegulationLink[];
 }
 
@@ -147,8 +153,8 @@ export class StatutesRepository extends BaseRepository {
       WHERE s.jurisdiction = ${stateUpper}
         AND s.parent_id IS NULL
       ORDER BY
-        natural_sort_num(COALESCE(s.njsa_title, s.nycls_law_id, s.citation)) NULLS LAST,
-        natural_sort_alpha(COALESCE(s.njsa_title, s.nycls_law_id, s.citation)) NULLS LAST,
+        natural_sort_num(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
+        natural_sort_alpha(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
         s.title NULLS LAST
     `);
 
@@ -189,8 +195,8 @@ export class StatutesRepository extends BaseRepository {
       FROM statutes s
       WHERE s.parent_id = ${parentId}
       ORDER BY
-        natural_sort_num(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.citation)) NULLS LAST,
-        natural_sort_alpha(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.citation)) NULLS LAST,
+        natural_sort_num(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.aks_section, s.aks_chapter, s.citation)) NULLS LAST,
+        natural_sort_alpha(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.aks_section, s.aks_chapter, s.citation)) NULLS LAST,
         s.title NULLS LAST
     `);
 
@@ -257,6 +263,12 @@ export class StatutesRepository extends BaseRepository {
       nyclsArticleName: statute.nyclsArticleName,
       nyclsSection: statute.nyclsSection,
       nyclsSectionName: statute.nyclsSectionName,
+      aksTitle: statute.aksTitle,
+      aksTitleName: statute.aksTitleName,
+      aksChapter: statute.aksChapter,
+      aksChapterName: statute.aksChapterName,
+      aksSection: statute.aksSection,
+      aksSectionName: statute.aksSectionName,
       regulationLinks: links.map(l => ({
         linkId: l.linkId,
         regulationId: l.regulationId,
@@ -483,10 +495,10 @@ export class StatutesRepository extends BaseRepository {
       WHERE s.jurisdiction = ${stateUpper}
         AND (s.citation ILIKE ${searchPattern} OR s.title ILIKE ${searchPattern})
       ORDER BY
-        natural_sort_num(COALESCE(s.njsa_title, s.nycls_law_id, s.citation)) NULLS LAST,
-        natural_sort_alpha(COALESCE(s.njsa_title, s.nycls_law_id, s.citation)) NULLS LAST,
-        natural_sort_num(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article)) NULLS LAST,
-        natural_sort_alpha(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article)) NULLS LAST
+        natural_sort_num(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
+        natural_sort_alpha(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
+        natural_sort_num(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.aks_section, s.aks_chapter)) NULLS LAST,
+        natural_sort_alpha(COALESCE(s.njsa_section, s.njsa_chapter, s.nycls_section, s.nycls_article, s.aks_section, s.aks_chapter)) NULLS LAST
       LIMIT ${limit}
     `);
 

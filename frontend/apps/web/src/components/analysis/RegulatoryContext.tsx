@@ -18,6 +18,10 @@ interface AncestorNode {
   njacTitle: string | null;
   njacChapter: string | null;
   njacSubchapter: string | null;
+  aacTitle?: string | null;
+  aacPart?: string | null;
+  aacChapter?: string | null;
+  aacArticle?: string | null;
   jurisdiction: string | null;
 }
 

@@ -102,6 +102,11 @@ Each jurisdiction has a unique accent, background, and border color for visual d
 | `--color-state-nyc-accent` | `#059669` | New York City accent |
 | `--color-state-nyc-bg` | `rgba(5, 150, 105, 0.05)` | New York City background tint |
 | `--color-state-nyc-border` | `rgba(5, 150, 105, 0.15)` | New York City border tint |
+| `--color-state-ak-accent` | `#6d28d9` | Alaska accent |
+| `--color-state-ak-bg` | `rgba(109, 40, 217, 0.05)` | Alaska background tint |
+| `--color-state-ak-border` | `rgba(109, 40, 217, 0.15)` | Alaska border tint |
+
+A new jurisdiction needs all three tokens, a `JURISDICTION_CONFIG` entry in `types/state.ts`, and entries in the `Record<JurisdictionCode, …>` maps in `HomeHero` and `StateCard` (the compiler flags the last two). Pick an accent that is not close to an existing one and has at least 4.5:1 contrast on white.
 
 ---
 
@@ -1226,7 +1231,7 @@ import { StateContextBar } from '@/components/layout/StateContextBar';
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `jurisdiction` | `JurisdictionCode` | required | Current jurisdiction (`NY`, `NJ`, `NYC`) |
+| `jurisdiction` | `JurisdictionCode` | required | Current jurisdiction (`ny`, `nj`, `nyc`, `ak`) |
 
 Uses state-specific accent colors (`--color-state-{code}-accent`, `--color-state-{code}-bg`). Persists selection to localStorage and maintains query parameters when switching.
 
@@ -1835,7 +1840,7 @@ import { DefinitionsReviewQueue } from '@/components/review/definitions';
 
 | Prop | Type | Description |
 |------|------|-------------|
-| `jurisdiction` | `JurisdictionCode` | Jurisdiction (`NY`, `NJ`, `NYC`) |
+| `jurisdiction` | `JurisdictionCode` | Jurisdiction (`ny`, `nj`, `nyc`, `ak`) |
 
 Features: keyboard shortcuts with help modal, bulk actions bar, integration with RegulationModal.
 
@@ -2194,7 +2199,12 @@ Citation formatting utilities by jurisdiction:
 | `nycrr.ts` | NYCRR (NY) citation formatting |
 | `njac.ts` | NJAC (NJ) citation formatting |
 | `rcny.ts` | RCNY (NYC) citation formatting |
-| `citations.ts` | Generic/cross-jurisdiction citation formatting |
+| `aac.ts` | AAC (Alaska) citation formatting: `7 AAC 46.021` |
+| `citations.ts` | `formatStateCitation(jurisdiction, fields)` picks the formatter; components call this, not the per-code formatters |
+
+### Jurisdiction in the URL (`lib/utils/jurisdiction-path.ts`)
+
+Every jurisdiction page lives under `/{code}/…`. Never write a regex such as `/^\/(nyc|ny|nj)/` in a component: use `parseJurisdictionFromPathname(pathname)` (code or `null`) and `stripJurisdictionPrefix(pathname)`, which are built from `VALID_JURISDICTIONS`. In client components, `useJurisdictionFromPath()` and `getJurisdictionFromPathname()` from `@/hooks` wrap the same helper with a default.
 
 ### Custom Hooks
 
@@ -2576,7 +2586,7 @@ apps/web/src/
 │   ├── useRegulationById.ts    # Fetch regulation for modal display
 │   ├── useReviewerName.ts      # Persist reviewer name in localStorage
 │   ├── useReviewForm.ts        # Review form state management
-│   ├── useStateFromPath.ts     # Extract state (ny/nj/nyc) from URL path
+│   ├── useStateFromPath.ts     # Extract jurisdiction (ny/nj/nyc/ak) from URL path
 │   ├── useSuggestionQueue.ts   # Smart suggestion mode queue hook
 │   ├── useTermHighlighting.ts  # Definition term highlighting
 │   └── index.ts
@@ -2890,6 +2900,7 @@ apps/web/src/
 │   │   ├── pipeline.ts          # Pipeline status/color constants
 │   │   └── values.ts            # Shared value constants
 │   ├── formatters/
+│   │   ├── aac.ts               # AAC (Alaska) citation formatting
 │   │   ├── citations.ts         # Generic citation formatting
 │   │   ├── njac.ts              # NJAC citation formatting
 │   │   ├── nycrr.ts             # NYCRR citation formatting

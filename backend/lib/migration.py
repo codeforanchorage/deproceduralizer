@@ -51,6 +51,17 @@ def get_jurisdiction_config(jurisdiction: str) -> dict:
                 "rcny_section", "rcny_section_name",
             ]
         }
+    elif jurisdiction == "AK":
+        return {
+            "prefix": "aac",
+            "fields": [
+                "aac_title", "aac_title_name",
+                "aac_part", "aac_part_name",
+                "aac_chapter", "aac_chapter_name",
+                "aac_article", "aac_article_name",
+                "aac_section", "aac_section_name",
+            ]
+        }
     else:
         raise ValueError(f"Unknown jurisdiction: {jurisdiction}")
 
@@ -66,7 +77,7 @@ def migrate_regulations_to_db(jurisdiction: str, regulations: list = None, reg_d
     This preserves existing IDs by matching on (jurisdiction, source_index, type).
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', or 'NYC')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
         regulations: List of regulation dicts (from scraper or JSON files)
         reg_dir: Optional directory to load from JSON files instead
 
@@ -192,7 +203,7 @@ def populate_parent_ids(jurisdiction: str, regulations: list = None, reg_dir: Pa
     Populate parent_id for regulations by converting parent_source_index to parent_id.
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', or 'NYC')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
         regulations: List of regulation dicts with parent_source_index
         reg_dir: Optional directory to load parent mappings from JSON files
     """
@@ -269,7 +280,7 @@ def cleanup_stale_documents(jurisdiction: str, valid_source_indices: set = None,
     Remove documents from DB that aren't in current data.
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', or 'NYC')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
         valid_source_indices: Set of valid source_index values
         reg_dir: Optional directory to load valid indices from JSON files
     """

@@ -47,6 +47,14 @@ export const JURISDICTION_CONFIG: Record<JurisdictionCode, JurisdictionConfig> =
     bgTint: 'rgba(5, 150, 105, 0.05)',
     regulationsLabel: 'NYC Regulations (RCNY)',
   },
+  ak: {
+    name: 'Alaska',
+    abbrev: 'AK',
+    icon: '🏔️',
+    accentColor: '#6d28d9', // violet-700
+    bgTint: 'rgba(109, 40, 217, 0.05)',
+    regulationsLabel: 'Alaska Administrative Code',
+  },
 } as const;
 
 /**

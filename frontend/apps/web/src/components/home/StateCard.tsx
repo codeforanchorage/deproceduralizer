@@ -47,6 +47,14 @@ const jurisdictionInfo: Record<JurisdictionCode, {
     bgVar: '--color-state-nyc-bg',
     borderVar: '--color-state-nyc-border',
   },
+  ak: {
+    name: 'Alaska',
+    fullName: 'State of Alaska',
+    abbrev: 'AK',
+    accentVar: '--color-state-ak-accent',
+    bgVar: '--color-state-ak-bg',
+    borderVar: '--color-state-ak-border',
+  },
 };
 
 interface ProgressBarProps {

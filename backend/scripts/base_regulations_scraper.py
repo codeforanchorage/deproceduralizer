@@ -2,7 +2,7 @@
 Base classes for state regulation scrapers.
 
 Provides shared logic for scraping regulations from Cornell LII.
-State-specific scrapers (NY, NJ) extend these classes and override
+State-specific scrapers (NY, NJ, AK) extend these classes and override
 the abstract methods for state-specific parsing.
 """
 
@@ -313,6 +313,9 @@ class BaseFullPipeline(ABC):
 
     def __init__(self):
         self.caffeinate_proc = None
+        # True when the scrape was capped (--test/--small/--max-pages). A capped
+        # run holds only part of the code, so it must not prune the database.
+        self.partial_run = False
 
     @abstractmethod
     def create_scraper(self) -> BaseRegulationsScraper:
@@ -448,6 +451,10 @@ class BaseFullPipeline(ABC):
 
         print(f"  Processed {len(regulation_data)} total files")
 
+        # Workers finish in arbitrary order; sort so source_index (the upsert
+        # key) is the same on every run over the same set of pages.
+        regulation_data.sort(key=lambda item: item['url'])
+
         for idx, item in enumerate(regulation_data):
             item['source_index'] = idx
 
@@ -533,16 +540,19 @@ class BaseFullPipeline(ABC):
         start_time = time.time()
 
         print("\n[4.1] Migrating regulations to database...")
-        migrated = migrate_regulations_to_db(self.state_code)
+        migrated = migrate_regulations_to_db(self.state_code, reg_dir=self.individual_dir)
         if migrated == 0:
             print("WARNING: No regulations migrated")
             return False
 
         print("\n[4.2] Populating parent IDs...")
-        populate_parent_ids(self.state_code)
+        populate_parent_ids(self.state_code, reg_dir=self.individual_dir)
 
-        print("\n[4.3] Cleaning up stale documents...")
-        cleanup_stale_documents(self.state_code)
+        if self.partial_run:
+            print("\n[4.3] Skipping stale-document cleanup (page limit set: partial scrape)")
+        else:
+            print("\n[4.3] Cleaning up stale documents...")
+            cleanup_stale_documents(self.state_code, reg_dir=self.individual_dir)
 
         print("\n[4.4] Refreshing hierarchy stats...")
         conn = get_db_connection()
@@ -567,6 +577,7 @@ class BaseFullPipeline(ABC):
         print("=" * 60)
         print()
 
+        self.partial_run = max_pages is not None
         self.setup_signal_handlers()
         self.start_caffeinate()
 

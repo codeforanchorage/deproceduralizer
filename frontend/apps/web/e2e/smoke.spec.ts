@@ -112,11 +112,12 @@ test.describe('Smoke Tests', () => {
     await expect(page.getByText('regulations scanned')).toBeVisible();
     await expect(page.getByText('issues found')).toBeVisible();
 
-    // Should show jurisdiction cards for all 3 jurisdictions
+    // Should show a jurisdiction card for every jurisdiction
     await expect(page.getByRole('heading', { name: /Jurisdictions/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'New York State' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'New Jersey State' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'New York City' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'State of Alaska' })).toBeVisible();
   });
 
   test('browse search filters results', async ({ page }) => {

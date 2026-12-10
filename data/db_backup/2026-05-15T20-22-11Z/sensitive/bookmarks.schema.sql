@@ -39,7 +39,7 @@ CREATE TABLE public.bookmarks (
     updated_at timestamp with time zone DEFAULT now(),
     guidance_document_id bigint,
     fine_id bigint,
-    CONSTRAINT chk_bookmarks_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying])::text[]))),
+    CONSTRAINT chk_bookmarks_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
     CONSTRAINT chk_bookmarks_source_type CHECK ((((fine_id IS NOT NULL) AND (document_id IS NULL) AND (guidance_document_id IS NULL)) OR ((fine_id IS NULL) AND ((document_id IS NOT NULL) OR (guidance_document_id IS NOT NULL)))))
 );
 

@@ -38,7 +38,7 @@ from dotenv import load_dotenv
 from cross_references.extractor import ReferenceExtractor, DocumentExtractionResult
 from cross_references.resolver import ReferenceResolver
 from cross_references.db_writer import write_to_database
-from lib.jurisdictions import VALID_JURISDICTIONS
+from lib.jurisdictions import VALID_JURISDICTIONS, title_column_for_jurisdiction
 
 # Load environment from main project if not in worktree
 load_dotenv()
@@ -59,7 +59,7 @@ def get_documents(
     Fetch documents from database for processing.
 
     Args:
-        jurisdiction: 'NY', 'NJ', or 'NYC'
+        jurisdiction: 'NY', 'NJ', 'NYC', or 'AK'
         title: Optional title number filter
         limit: Optional max documents to fetch
 
@@ -78,15 +78,9 @@ def get_documents(
 
     # Title filter
     if title:
-        if jurisdiction.upper() == 'NY':
-            conditions.append("nycrr_title = %s")
-            params.append(int(title))
-        elif jurisdiction.upper() == 'NYC':
-            conditions.append("rcny_title = %s")
-            params.append(title)
-        else:  # NJ
-            conditions.append("njac_title = %s")
-            params.append(title)
+        conditions.append(f"{title_column_for_jurisdiction(jurisdiction)} = %s")
+        # nycrr_title is the only integer title column
+        params.append(int(title) if jurisdiction.upper() == 'NY' else title)
 
     where_clause = " AND ".join(conditions)
     limit_clause = f"LIMIT {limit}" if limit else ""
@@ -102,7 +96,9 @@ def get_documents(
             nycrr_part,
             nycrr_section,
             njac_title,
-            njac_chapter
+            njac_chapter,
+            aac_title,
+            aac_chapter
         FROM regulatory_documents
         WHERE {where_clause}
         ORDER BY id
@@ -124,6 +120,8 @@ def get_documents(
             'nycrr_section': row[7],
             'njac_title': row[8],
             'njac_chapter': row[9],
+            'aac_title': row[10],
+            'aac_chapter': row[11],
         }
         for row in rows
     ]

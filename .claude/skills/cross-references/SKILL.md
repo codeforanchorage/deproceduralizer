@@ -131,6 +131,8 @@ This ensures citations to the original document resolve to the most current revi
 |------|---------|-------|
 | NYCRR | `18 NYCRR 505.14` | Full-form NY citation |
 | NJAC | `N.J.A.C. 8:43-1.2` | Full-form NJ citation |
+| AAC | `7 AAC 46.021` | Full-form Alaska citation; `7 AAC 46` is a chapter reference |
+| AK statute | `AS 47.25.975` | Alaska Statutes; unresolved in `cross_references`, linked to statute rows by `ak_statutes.py` in `regulation_statute_links` |
 | NY Short-form | `section 624.8 of this Part` | Requires source context |
 | Same-section | `paragraph (a) of this section` | Internal reference |
 | Form | `LDSS-4013B` | Government form IDs (display only, not resolved) |

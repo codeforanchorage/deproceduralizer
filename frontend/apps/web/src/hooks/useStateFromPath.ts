@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { type JurisdictionCode, DEFAULT_JURISDICTION } from '@/types/state';
+import { parseJurisdictionFromPathname } from '@/lib/utils/jurisdiction-path';
 
 /**
  * Extract jurisdiction code from the current URL pathname
@@ -11,9 +12,7 @@ import { type JurisdictionCode, DEFAULT_JURISDICTION } from '@/types/state';
  * @returns The jurisdiction code from the URL path
  */
 export function useJurisdictionFromPath(defaultJurisdiction: JurisdictionCode = DEFAULT_JURISDICTION): JurisdictionCode {
-  const pathname = usePathname();
-  const match = pathname.match(/^\/(nyc|ny|nj)/);
-  return (match?.[1] as JurisdictionCode) || defaultJurisdiction;
+  return getJurisdictionFromPathname(usePathname(), defaultJurisdiction);
 }
 
 /**
@@ -21,6 +20,5 @@ export function useJurisdictionFromPath(defaultJurisdiction: JurisdictionCode = 
  * Useful when you already have the pathname from usePathname()
  */
 export function getJurisdictionFromPathname(pathname: string, defaultJurisdiction: JurisdictionCode = DEFAULT_JURISDICTION): JurisdictionCode {
-  const match = pathname.match(/^\/(nyc|ny|nj)/);
-  return (match?.[1] as JurisdictionCode) || defaultJurisdiction;
+  return parseJurisdictionFromPathname(pathname) ?? defaultJurisdiction;
 }

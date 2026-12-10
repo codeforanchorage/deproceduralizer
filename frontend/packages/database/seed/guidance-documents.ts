@@ -1,6 +1,6 @@
 import type { NewGuidanceDocument } from '../src/schema';
 import { POLICY_CATEGORIES } from '../src/schema';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 import { paragraph } from './text';
 import type { SeedAgency } from './agencies';
 import { agenciesFor } from './agencies';
@@ -19,15 +19,21 @@ const TOPICS = [
   'Electronic submission pilot',
 ];
 
+export const AK_GUIDANCE_COUNT = 5;
+const AK_GUIDANCE_SEED = 49_0103;
+
 export function buildGuidanceDocuments(
-  rng: Rng,
+  sharedRng: Rng,
   agencies: SeedAgency[],
   createdAt: Date,
 ): SeedGuidanceDocument[] {
-  const counts: Array<[string, number]> = [['NY', 40], ['NJ', 10], ['NYC', 5]];
+  const counts: Array<[string, number]> = [['NY', 40], ['NJ', 10], ['NYC', 5], ['AK', AK_GUIDANCE_COUNT]];
   const docs: SeedGuidanceDocument[] = [];
   let id = 1;
   for (const [jurisdiction, count] of counts) {
+    // Alaska draws from its own stream so the shared one, and every fixture built
+    // from it after this point, is the same as before Alaska was added.
+    const rng = jurisdiction === 'AK' ? new Rng(AK_GUIDANCE_SEED) : sharedRng;
     const pool = agenciesFor(agencies, jurisdiction);
     for (let i = 0; i < count; i++) {
       const agency = pool[i % pool.length];

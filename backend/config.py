@@ -31,6 +31,19 @@ NJ_INDIVIDUAL_REGULATIONS_DIR = DATA_DIR / 'nj_individual_regulations'
 NJ_REGULATIONS_CACHE_FILE = DATA_DIR / 'nj_regulations_from_cache.json'
 NJ_REGULATIONS_COMPLETE_FILE = DATA_DIR / 'nj_regulations_complete.json'
 
+# Common data files - Alaska Regulations (Alaska Administrative Code)
+AK_SCRAPED_DATA_DIR = DATA_DIR / 'ak_scraped_data'
+AK_INDIVIDUAL_REGULATIONS_DIR = DATA_DIR / 'ak_individual_regulations'
+AK_REGULATIONS_CACHE_FILE = DATA_DIR / 'ak_regulations_from_cache.json'
+AK_REGULATIONS_COMPLETE_FILE = DATA_DIR / 'ak_regulations_complete.json'
+
+# Common data files - Alaska Statutes
+# akleg.gov refuses automated clients, so the statutes are read from a local
+# snapshot (law.sqlite from the alaska-leg-mcp project). Override the location
+# with --snapshot or $AK_LAW_SNAPSHOT.
+AK_LAW_SNAPSHOT_FILE = DATA_DIR / 'ak_law' / 'law.sqlite'
+AK_STATUTES_COMPLETE_FILE = DATA_DIR / 'ak_statutes_complete.json'
+
 # Common data files - New Jersey Statutes
 NJ_STATUTES_INPUT_FILE = PROJECT_ROOT / 'STATUTES-TEXT' / 'STATUTES.TXT'
 NJ_STATUTES_OUTPUT_DIR = DATA_DIR / 'nj_statutes'
@@ -69,6 +82,8 @@ HIERARCHY_ORDER = {
     "NJ": ["part", "subchapter", "chapter", "subtitle", "title"],
     # RCNY: section → chapter → title
     "NYC": ["chapter", "title"],
+    # AAC: section → article → chapter → part → title
+    "AK": ["article", "chapter", "part", "title"],
 }
 
 
@@ -76,6 +91,7 @@ def ensure_data_dirs():
     """Create data directories if they don't exist."""
     for dir_path in [DATA_DIR, INDIVIDUAL_REGULATIONS_DIR, SCRAPED_DATA_DIR, OUTPUTS_DIR,
                      NJ_SCRAPED_DATA_DIR, NJ_INDIVIDUAL_REGULATIONS_DIR,
+                     AK_SCRAPED_DATA_DIR, AK_INDIVIDUAL_REGULATIONS_DIR,
                      NJ_STATUTES_OUTPUT_DIR, NJ_STATUTES_INDIVIDUAL_DIR,
                      NY_STATUTES_OUTPUT_DIR, NY_STATUTES_TREES_DIR,
                      NY_STATUTES_SECTIONS_DIR, NY_STATUTES_INDIVIDUAL_DIR,

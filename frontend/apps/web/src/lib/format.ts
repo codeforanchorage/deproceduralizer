@@ -41,6 +41,11 @@ export interface DisplayTitleDocument {
   njacTitle?: string | null;
   njacChapter?: string | null;
   njacSubchapter?: string | null;
+  // AAC fields for containers
+  aacTitle?: string | null;
+  aacPart?: string | null;
+  aacChapter?: string | null;
+  aacArticle?: string | null;
   // Fallback
   title?: string;
   jurisdiction?: string | null;
@@ -99,6 +104,19 @@ function getContainerNumber(doc: DisplayTitleDocument): string | null {
         return doc.njacChapter ?? null;
       case 'subchapter':
         return doc.njacSubchapter ?? null;
+      default:
+        return null;
+    }
+  } else if (jurisdiction === 'AK') {
+    switch (level) {
+      case 'title':
+        return doc.aacTitle ?? null;
+      case 'part':
+        return doc.aacPart ?? null;
+      case 'chapter':
+        return doc.aacChapter ?? null;
+      case 'article':
+        return doc.aacArticle ?? null;
       default:
         return null;
     }

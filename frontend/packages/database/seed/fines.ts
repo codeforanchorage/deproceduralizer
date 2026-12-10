@@ -13,6 +13,7 @@ export interface SeedFine extends NewFineFeePenalty {
 export const NY_FINES_REGULATION_COUNT = 60;
 export const NY_FINES_GUIDANCE_COUNT = 20;
 export const NJ_FINES_COUNT = 20;
+export const AK_FINES_COUNT = 10;
 
 const WHO_PAYS = [
   'licensed_or_permitted', 'applicant', 'individual_or_household', 'business_or_corporation',
@@ -81,6 +82,10 @@ export function buildFines(
   for (let i = 0; i < NJ_FINES_COUNT; i++) {
     const doc = tree.nj.sections[(i * 13 + 5) % tree.nj.sections.length];
     out.push(make('NJ', { documentId: doc.id, url: doc.url, content: doc.content }, i));
+  }
+  for (let i = 0; i < AK_FINES_COUNT; i++) {
+    const doc = tree.ak.sections[(i * 7 + 2) % tree.ak.sections.length];
+    out.push(make('AK', { documentId: doc.id, url: doc.url, content: doc.content }, i));
   }
   return out;
 }

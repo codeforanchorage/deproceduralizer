@@ -17,6 +17,8 @@ export interface BarrierIssueWithContext extends BarrierIssue {
     nycrrTitle: number | null;
     nycrrPart: string | null;
     nycrrSection: string | null;
+    aacTitle: string | null;
+    aacSection: string | null;
     url: string | null;
     summary: string | null;
     sectionType: string | null;
@@ -180,6 +182,27 @@ export interface BurdenFilterOptions {
   search?: string;
 }
 
+/**
+ * The "part" unit used by the barrier part filter, per jurisdiction: the level a
+ * citation names between title and section. NJ uses njac_part, AK uses aac_chapter
+ * ("7 AAC 46"), and NY/NYC use nycrr_part.
+ */
+function partColumns(jurisdiction: string | undefined) {
+  switch (jurisdiction?.toUpperCase()) {
+    case 'NJ':
+      return { part: regulatoryDocuments.njacPart, partName: regulatoryDocuments.njacPartName };
+    case 'AK':
+      return { part: regulatoryDocuments.aacChapter, partName: regulatoryDocuments.aacChapterName };
+    default:
+      return { part: regulatoryDocuments.nycrrPart, partName: regulatoryDocuments.nycrrPartName };
+  }
+}
+
+/** Raw-SQL form of partColumns().part for queries that alias regulatory_documents as `rd`. */
+function partSqlColumn(jurisdiction: string | undefined): string {
+  return `rd.${partColumns(jurisdiction).part.name}`;
+}
+
 function sqlTextArrayBurden(values: string[]): SQL {
   return sql`ARRAY[${sql.join(values.map(v => sql`${v}`), sql`, `)}]::text[]`;
 }
@@ -218,8 +241,7 @@ export function buildBurdenFilterFragments(options: BurdenFilterOptions, jurisdi
   // Part filter: uses jurisdiction to pick the right column
   let partsFilter: SQL;
   if (parts && parts.length > 0) {
-    const partCol = jurisdiction?.toUpperCase() === 'NJ' ? 'rd.njac_part' : 'rd.nycrr_part';
-    partsFilter = sql`AND ${sql.raw(partCol)} = ANY(${sqlTextArrayBurden(parts)})`;
+    partsFilter = sql`AND ${sql.raw(partSqlColumn(jurisdiction))} = ANY(${sqlTextArrayBurden(parts)})`;
   } else {
     partsFilter = sql``;
   }
@@ -267,13 +289,12 @@ export class BarrierRepository extends BaseRepository {
 
   /**
    * Get distinct part numbers with names and issue counts.
-   * Returns nycrrPart/nycrrPartName for NY/NYC or njacPart/njacPartName for NJ.
+   * Returns nycrrPart/nycrrPartName for NY/NYC, njacPart/njacPartName for NJ,
+   * or aacChapter/aacChapterName for AK (see partColumns).
    */
   async getParts(jurisdiction: JurisdictionCode): Promise<{ part: string; partName: string | null; count: number }[]> {
     const normalized = normalizeJurisdiction(jurisdiction);
-    const isNJ = normalized === 'NJ';
-    const partCol = isNJ ? regulatoryDocuments.njacPart : regulatoryDocuments.nycrrPart;
-    const partNameCol = isNJ ? regulatoryDocuments.njacPartName : regulatoryDocuments.nycrrPartName;
+    const { part: partCol, partName: partNameCol } = partColumns(jurisdiction);
 
     const result = await this.db
       .select({
@@ -897,12 +918,7 @@ export class BarrierRepository extends BaseRepository {
   }
 
   private buildPartCondition(jurisdiction: JurisdictionCode, parts: string[]) {
-    const normalized = normalizeJurisdiction(jurisdiction);
-    if (normalized === 'NJ') {
-      return inArray(regulatoryDocuments.njacPart, parts);
-    }
-    // NY/NYC: nycrrPart is varchar, direct inArray
-    return inArray(regulatoryDocuments.nycrrPart, parts);
+    return inArray(partColumns(jurisdiction).part, parts);
   }
 
   private buildSeverityCondition(severity: 'high' | 'medium' | 'low') {
@@ -950,6 +966,8 @@ export class BarrierRepository extends BaseRepository {
       regulationNycrrTitle: regulatoryDocuments.nycrrTitle,
       regulationNycrrPart: regulatoryDocuments.nycrrPart,
       regulationNycrrSection: regulatoryDocuments.nycrrSection,
+      regulationAacTitle: regulatoryDocuments.aacTitle,
+      regulationAacSection: regulatoryDocuments.aacSection,
       regulationUrl: regulatoryDocuments.url,
       regulationSummary: regulatoryDocuments.summary,
       regulationSectionType: regulatoryDocuments.sectionType,
@@ -1066,6 +1084,8 @@ export class BarrierRepository extends BaseRepository {
     regulationNycrrTitle: number | null;
     regulationNycrrPart: string | null;
     regulationNycrrSection: string | null;
+    regulationAacTitle: string | null;
+    regulationAacSection: string | null;
     regulationUrl: string | null;
     regulationSummary: string | null;
     regulationSectionType: string | null;
@@ -1126,6 +1146,8 @@ export class BarrierRepository extends BaseRepository {
             nycrrTitle: row.regulationNycrrTitle,
             nycrrPart: row.regulationNycrrPart,
             nycrrSection: row.regulationNycrrSection,
+            aacTitle: row.regulationAacTitle,
+            aacSection: row.regulationAacSection,
             url: row.regulationUrl,
             summary: row.regulationSummary,
             sectionType: row.regulationSectionType,

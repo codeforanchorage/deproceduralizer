@@ -95,6 +95,7 @@ The synthetic seed in `frontend/packages/database/seed/` is built to satisfy eve
 | NY | Leaf sections with citation `10 NYCRR …` and content containing "fire safety" (composer search) |
 | NJ | Browse tree; unreviewed confirmed compliance issues incl. low severity (1–3) and `wet_signature` |
 | NJ | LLM-rejected compliance issues (`requirement_found=false`), one on document id `150387` |
+| AK | A title so the home page shows the "State of Alaska" card; browse tree title 7 > part 3 > chapters > sections cited `7 AAC NN.NNN` |
 | NJ | Pipeline rows with tier-3 flags set to false and high-risk types with severity ≥ 7 |
 
 If you add a test that needs new data, extend the seed and add the invariant to `fixtures.test.ts` in the same change.

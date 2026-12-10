@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { getJurisdictionFromPathname } from '@/hooks';
+import { parseJurisdictionFromPathname } from '@/lib/utils/jurisdiction-path';
 import {
   getJurisdictionConfig,
   VALID_JURISDICTIONS,
@@ -16,7 +17,7 @@ export function GlobalSearch() {
   const router = useRouter();
   const pathname = usePathname();
   const currentJurisdiction = getJurisdictionFromPathname(pathname);
-  const isHomepage = !pathname.match(/^\/(nyc|ny|nj)/);
+  const isHomepage = parseJurisdictionFromPathname(pathname) === null;
 
   const [selectedJurisdiction, setSelectedJurisdiction] = useState<JurisdictionCode>(currentJurisdiction);
   const [isJurisdictionOpen, setIsJurisdictionOpen] = useState(false);

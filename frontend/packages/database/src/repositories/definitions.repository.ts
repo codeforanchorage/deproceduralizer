@@ -6,6 +6,20 @@ import { definitionDocumentOccurrences } from '../schema/definition-document-occ
 import { regulatoryDocuments } from '../schema/regulatory-documents';
 import { JurisdictionCode, normalizeJurisdiction } from '../schema/constants';
 
+/**
+ * Definitions carry no jurisdiction column; they are scoped by the source URL of the
+ * regulation they were extracted from (Cornell LII paths). Alaska and New York have
+ * their own path; every other jurisdiction keeps the historical New Jersey fallback.
+ */
+const DEFINITION_URL_PATTERNS: Partial<Record<string, string>> = {
+  ny: '%new-york%',
+  ak: '%/regulations/alaska%',
+};
+
+function definitionUrlPattern(jurisdiction: string): string {
+  return DEFINITION_URL_PATTERNS[jurisdiction.toLowerCase()] ?? '%new-jersey%';
+}
+
 export interface DefinitionWithContext extends Definition {
   regulation?: {
     id: number;
@@ -17,6 +31,8 @@ export interface DefinitionWithContext extends Definition {
     njacTitle: string | null;
     njacChapter: string | null;
     njacSubchapter: string | null;
+    aacTitle?: string | null;
+    aacSection?: string | null;
     jurisdiction: string | null;
     content?: string | null;
     parentId?: number | null;
@@ -351,6 +367,8 @@ export class DefinitionsRepository extends BaseRepository {
         rd.njac_title as "njacTitle",
         rd.njac_chapter as "njacChapter",
         rd.njac_subchapter as "njacSubchapter",
+        rd.aac_title as "aacTitle",
+        rd.aac_section as "aacSection",
         rd.jurisdiction as "regJurisdiction",
         -- Scope document for display
         scope_doc.title as "scopeDocTitle",
@@ -421,6 +439,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: row.njacTitle,
         njacChapter: row.njacChapter,
         njacSubchapter: row.njacSubchapter,
+        aacTitle: row.aacTitle,
+        aacSection: row.aacSection,
         jurisdiction: row.regJurisdiction,
       } : undefined,
       // Scope document info for display
@@ -501,7 +521,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build base conditions - join via URL to get state
     // Since document_id is NULL, we need to join on URL
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const conditions: ReturnType<typeof eq>[] = [];
 
@@ -615,6 +635,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -672,6 +694,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: row.regulationNjacTitle,
         njacChapter: row.regulationNjacChapter,
         njacSubchapter: row.regulationNjacSubchapter,
+        aacTitle: row.regulationAacTitle,
+        aacSection: row.regulationAacSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -689,7 +713,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Get stats for the glossary header
    */
   async getStats(jurisdiction: JurisdictionCode): Promise<DefinitionStats> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const jurisdictionCondition = like(definitions.url, jurisdictionPattern);
 
     // Get total count
@@ -737,7 +761,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Search definitions by term
    */
   async searchByTerm(jurisdiction: JurisdictionCode, term: string): Promise<DefinitionWithContext[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .select({
@@ -786,6 +810,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -844,6 +870,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: row.regulationNjacTitle,
         njacChapter: row.regulationNjacChapter,
         njacSubchapter: row.regulationNjacSubchapter,
+        aacTitle: row.regulationAacTitle,
+        aacSection: row.regulationAacSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -853,7 +881,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Get alphabetical index with counts for A-Z navigation
    */
   async getAlphabeticalIndex(jurisdiction: JurisdictionCode): Promise<AlphabeticalIndex[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .select({
@@ -875,7 +903,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Get all unique scopes for filter dropdown
    */
   async getScopes(jurisdiction: JurisdictionCode): Promise<string[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .selectDistinct({ scope: definitions.scope })
@@ -901,7 +929,7 @@ export class DefinitionsRepository extends BaseRepository {
   }): Promise<PaginatedAggregatedResult> {
     const { jurisdiction, search, letter, page = 1, pageSize = 20 } = options;
     const offset = (page - 1) * pageSize;
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const conditions: ReturnType<typeof eq>[] = [like(definitions.url, jurisdictionPattern)];
 
@@ -957,6 +985,8 @@ export class DefinitionsRepository extends BaseRepository {
           njacTitle: regulatoryDocuments.njacTitle,
           njacChapter: regulatoryDocuments.njacChapter,
           njacSubchapter: regulatoryDocuments.njacSubchapter,
+          aacTitle: regulatoryDocuments.aacTitle,
+          aacSection: regulatoryDocuments.aacSection,
         })
         .from(regulatoryDocuments)
         .where(inArray(regulatoryDocuments.id, documentIds));
@@ -973,6 +1003,8 @@ export class DefinitionsRepository extends BaseRepository {
           if (reg.njacChapter) parts.push(reg.njacChapter);
           if (reg.njacSubchapter) parts.push(reg.njacSubchapter);
           citation = parts.join(':');
+        } else if (reg.aacTitle) {
+          citation = `${reg.aacTitle} AAC ${reg.aacSection ?? ''}`.trim();
         }
         if (citation) {
           citationMap.set(reg.id, citation);
@@ -1004,7 +1036,7 @@ export class DefinitionsRepository extends BaseRepository {
     normalizedTerm: string,
     jurisdiction: JurisdictionCode
   ): Promise<DefinitionWithContext[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .select({
@@ -1052,6 +1084,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -1108,6 +1142,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: row.regulationNjacTitle,
         njacChapter: row.regulationNjacChapter,
         njacSubchapter: row.regulationNjacSubchapter,
+        aacTitle: row.regulationAacTitle,
+        aacSection: row.regulationAacSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -1135,6 +1171,8 @@ export class DefinitionsRepository extends BaseRepository {
     njacTitle: string | null;
     njacChapter: string | null;
     njacSubchapter: string | null;
+    aacTitle?: string | null;
+    aacSection?: string | null;
   }[]> {
     const results = await this.db
       .select({
@@ -1148,6 +1186,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: regulatoryDocuments.njacTitle,
         njacChapter: regulatoryDocuments.njacChapter,
         njacSubchapter: regulatoryDocuments.njacSubchapter,
+        aacTitle: regulatoryDocuments.aacTitle,
+        aacSection: regulatoryDocuments.aacSection,
       })
       .from(definitionDocumentOccurrences)
       .innerJoin(
@@ -1231,6 +1271,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: sourceDoc.njacTitle,
         njacChapter: sourceDoc.njacChapter,
         njacSubchapter: sourceDoc.njacSubchapter,
+        aacTitle: sourceDoc.aacTitle,
+        aacSection: sourceDoc.aacSection,
         nycrrTitle: sourceDoc.nycrrTitle,
         nycrrPart: sourceDoc.nycrrPart,
         nycrrSection: sourceDoc.nycrrSection,
@@ -1256,6 +1298,8 @@ export class DefinitionsRepository extends BaseRepository {
         njacTitle: row.njacTitle,
         njacChapter: row.njacChapter,
         njacSubchapter: row.njacSubchapter,
+        aacTitle: row.aacTitle,
+        aacSection: row.aacSection,
         nycrrTitle: row.nycrrTitle,
         nycrrPart: row.nycrrPart,
         nycrrSection: row.nycrrSection,
@@ -1271,7 +1315,7 @@ export class DefinitionsRepository extends BaseRepository {
     definitionsWithOccurrences: number;
     documentsWithOccurrences: number;
   }> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     // Total links for this state
     const [linksResult] = await this.db
@@ -1334,7 +1378,7 @@ export class DefinitionsRepository extends BaseRepository {
   }> {
     const { jurisdiction, page, pageSize, reviewStatus, scopeLevel, definitionType, documentId, sortBy = 'document', sortOrder = 'asc', isCrossReference, inDefinitionsSection, scopeText, scopeRelation, scopeMismatch, termSearch, definitionId } = options;
     const offset = (page - 1) * pageSize;
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const conditions: ReturnType<typeof eq>[] = [like(definitions.url, jurisdictionPattern)];
 
@@ -1472,6 +1516,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
         regulationContent: regulatoryDocuments.content,
         regulationParentId: regulatoryDocuments.parentId,
@@ -1544,6 +1590,8 @@ export class DefinitionsRepository extends BaseRepository {
           njacTitle: row.regulationNjacTitle,
           njacChapter: row.regulationNjacChapter,
           njacSubchapter: row.regulationNjacSubchapter,
+          aacTitle: row.regulationAacTitle,
+          aacSection: row.regulationAacSection,
           jurisdiction: row.regulationJurisdiction,
           content: row.regulationContent,
           parentId: row.regulationParentId,
@@ -1568,7 +1616,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Get unique scope text values for filter dropdown
    */
   async getUniqueScopeTexts(jurisdiction: JurisdictionCode): Promise<string[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .selectDistinct({ scope: definitions.scope })
@@ -1848,7 +1896,7 @@ export class DefinitionsRepository extends BaseRepository {
     falsePositive: number;
     total: number;
   }> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const results = await this.db
       .select({
@@ -1890,7 +1938,7 @@ export class DefinitionsRepository extends BaseRepository {
     pageSize: number;
     totalPages: number;
   }> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const offset = (page - 1) * pageSize;
 
     const whereClause = and(
@@ -1948,6 +1996,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2003,6 +2053,8 @@ export class DefinitionsRepository extends BaseRepository {
           njacTitle: row.regulationNjacTitle,
           njacChapter: row.regulationNjacChapter,
           njacSubchapter: row.regulationNjacSubchapter,
+          aacTitle: row.regulationAacTitle,
+          aacSection: row.regulationAacSection,
           jurisdiction: row.regulationJurisdiction,
         } : undefined,
       })),
@@ -2046,7 +2098,7 @@ export class DefinitionsRepository extends BaseRepository {
    * Only counts definitions that have been reviewed (not 'unreviewed').
    */
   async getDeveloperStatusCounts(jurisdiction: JurisdictionCode): Promise<DefinitionDeveloperStatusCounts> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     // Base condition: reviewed definitions only
     const reviewedCondition = and(
@@ -2113,7 +2165,7 @@ export class DefinitionsRepository extends BaseRepository {
       sortOrder = 'desc',
     } = options;
 
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const offset = (page - 1) * pageSize;
 
     // Build conditions: reviewed definitions only
@@ -2219,6 +2271,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2272,6 +2326,8 @@ export class DefinitionsRepository extends BaseRepository {
           njacTitle: row.regulationNjacTitle,
           njacChapter: row.regulationNjacChapter,
           njacSubchapter: row.regulationNjacSubchapter,
+          aacTitle: row.regulationAacTitle,
+          aacSection: row.regulationAacSection,
           jurisdiction: row.regulationJurisdiction,
           url: row.regulationUrl,
         } : undefined,
@@ -2295,7 +2351,7 @@ export class DefinitionsRepository extends BaseRepository {
     }
   ): Promise<PaginatedDefinitionsResult> {
     const { page, pageSize, reviewerName } = options;
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const offset = (page - 1) * pageSize;
 
     const conditions = [
@@ -2355,6 +2411,8 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacTitle: regulatoryDocuments.njacTitle,
         regulationNjacChapter: regulatoryDocuments.njacChapter,
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
+        regulationAacTitle: regulatoryDocuments.aacTitle,
+        regulationAacSection: regulatoryDocuments.aacSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2417,6 +2475,8 @@ export class DefinitionsRepository extends BaseRepository {
           njacTitle: row.regulationNjacTitle,
           njacChapter: row.regulationNjacChapter,
           njacSubchapter: row.regulationNjacSubchapter,
+          aacTitle: row.regulationAacTitle,
+          aacSection: row.regulationAacSection,
           jurisdiction: row.regulationJurisdiction,
           url: row.regulationUrl,
         } : undefined,
@@ -2435,7 +2495,7 @@ export class DefinitionsRepository extends BaseRepository {
     jurisdiction: JurisdictionCode,
     reviewerName?: string
   ): Promise<{ total: number; forReviewer: number }> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const baseCondition = and(
       like(definitions.url, jurisdictionPattern),
@@ -2486,7 +2546,7 @@ export class DefinitionsRepository extends BaseRepository {
       falsePositive: number;
     };
   }> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const jurisdictionCondition = like(definitions.url, jurisdictionPattern);
 
     // Get total and unique terms
@@ -2659,7 +2719,7 @@ export class DefinitionsRepository extends BaseRepository {
     limit: number = 500,
     titleFilter?: string
   ): Promise<DefinitionEdge[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const isNY = jurisdiction.toLowerCase() === 'ny';
 
     // Create aliases for self-join
@@ -2857,7 +2917,7 @@ export class DefinitionsRepository extends BaseRepository {
     limit: number = 20,
     titleFilter?: string
   ): Promise<DefinitionHub[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const isNY = jurisdiction.toLowerCase() === 'ny';
 
     // Build conditions
@@ -2943,7 +3003,7 @@ export class DefinitionsRepository extends BaseRepository {
    * @param jurisdiction - JurisdictionCode ('NY' or 'NJ')
    */
   async getScopeLevelFlows(jurisdiction: JurisdictionCode): Promise<ScopeLevelFlow[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     // For each definition, get its source scope level and compare with occurrence doc levels
     // This shows how definitions at one level are used in documents at another level
@@ -2980,7 +3040,7 @@ export class DefinitionsRepository extends BaseRepository {
    * @param limit - Max definitions per section (default 10)
    */
   async getDefinitionHierarchy(jurisdiction: JurisdictionCode, limit: number = 10): Promise<DefinitionHierarchyNode> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const isNY = jurisdiction.toLowerCase() === 'ny';
 
     // Get definitions with their document hierarchy info
@@ -3081,7 +3141,7 @@ export class DefinitionsRepository extends BaseRepository {
    * @param jurisdiction - JurisdictionCode ('NY' or 'NJ')
    */
   async getAvailableTitles(jurisdiction: JurisdictionCode): Promise<string[]> {
-    const jurisdictionPattern = jurisdiction.toLowerCase() === 'ny' ? '%new-york%' : '%new-jersey%';
+    const jurisdictionPattern = definitionUrlPattern(jurisdiction);
     const isNY = jurisdiction.toLowerCase() === 'ny';
 
     const titleColumn = isNY ? regulatoryDocuments.nycrrTitle : regulatoryDocuments.njacTitle;

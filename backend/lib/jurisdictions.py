@@ -10,13 +10,14 @@ from typing import Literal
 
 logger = logging.getLogger(__name__)
 
-JurisdictionCode = Literal["NJ", "NY", "NYC"]
+JurisdictionCode = Literal["AK", "NJ", "NY", "NYC"]
 
-VALID_JURISDICTIONS: list[str] = ["NJ", "NY", "NYC"]
+VALID_JURISDICTIONS: list[str] = ["AK", "NJ", "NY", "NYC"]
 VALID_JURISDICTIONS_LOWER: list[str] = [j.lower() for j in VALID_JURISDICTIONS]
 
 # Mapping from jurisdiction to the column prefix used in regulatory_documents
 _JURISDICTION_PREFIX_MAP: dict[str, str] = {
+    "AK": "aac",
     "NJ": "njac",
     "NYC": "rcny",
     "NY": "nycrr",
@@ -24,7 +25,7 @@ _JURISDICTION_PREFIX_MAP: dict[str, str] = {
 
 
 def jurisdiction_prefix(jurisdiction: str) -> str:
-    """Return the DB column prefix for a jurisdiction (e.g. 'njac', 'nycrr', 'rcny').
+    """Return the DB column prefix for a jurisdiction (e.g. 'njac', 'nycrr', 'rcny', 'aac').
 
     Used to build column names like f'{prefix}_title', f'{prefix}_section', etc.
     """
@@ -38,6 +39,7 @@ def title_column_for_jurisdiction(jurisdiction: str) -> str:
         title_column_for_jurisdiction("NJ")  -> "njac_title"
         title_column_for_jurisdiction("NY")  -> "nycrr_title"
         title_column_for_jurisdiction("NYC") -> "rcny_title"
+        title_column_for_jurisdiction("AK")  -> "aac_title"
     """
     return f"{jurisdiction_prefix(jurisdiction)}_title"
 
@@ -58,7 +60,7 @@ def get_title_agency_map(jurisdiction: str) -> dict[str, str]:
     the 'tit. N - AGENCY NAME' pattern (all-caps agency names only).
 
     Args:
-        jurisdiction: Jurisdiction code (NY, NJ, NYC)
+        jurisdiction: Jurisdiction code (NY, NJ, NYC, AK)
 
     Returns:
         Dict mapping title number string -> agency name in title case

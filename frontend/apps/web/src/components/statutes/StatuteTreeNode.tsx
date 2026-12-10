@@ -43,6 +43,7 @@ const HIERARCHY_LEVEL_ICONS: Record<string, typeof FileText> = {
  *
  * "N.J.S.A. Chapter 1:1" → "Chapter 1:1"
  * "N.J.S.A. 1:1-1 - General rules of construction" → "1:1-1 - General rules of construction"
+ * "AS 47.25.975 - Food stamp program" → "47.25.975 - Food stamp program"
  * "Title 1 - ACTS, LAWS AND STATUTES" → kept as-is (no prefix)
  */
 function cleanStatuteTitle(title: string): string {
@@ -50,6 +51,7 @@ function cleanStatuteTitle(title: string): string {
     .replace(/^N\.J\.S\.A\.\s*/i, '')
     .replace(/^NYCLS\s+\S+\s*/i, '')
     .replace(/^NY\s+\S+\s*/i, '')
+    .replace(/^AS\s+(?=\d)/, '')
     .trim() || title;
 }
 

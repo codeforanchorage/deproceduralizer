@@ -10,12 +10,13 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /**
- * Statutes table - stores state statutes (NJ, NY) for linking to regulations.
+ * Statutes table - stores statutes (NJ, NY, NYC, AK) for linking to regulations.
  *
  * Related to:
  * - regulation_statute_links: Links regulations to statutes they reference
  *
  * For NJ: Citation format is "Title:Chapter-Section" (e.g., "52:27D-119")
+ * For AK: Citation format is "AS Title.Chapter.Section" (e.g., "AS 47.25.975")
  */
 export const statutes = pgTable('statutes', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
@@ -45,6 +46,14 @@ export const statutes = pgTable('statutes', {
   nycChapter: varchar('nyc_chapter', { length: 20 }),
   nycSection: varchar('nyc_section', { length: 30 }),
   nycSectionName: text('nyc_section_name'),
+
+  // AK-specific fields (Alaska Statutes, cited "AS 47.25.975" = title.chapter.section)
+  aksTitle: varchar('aks_title', { length: 10 }),
+  aksTitleName: text('aks_title_name'),
+  aksChapter: varchar('aks_chapter', { length: 20 }),
+  aksChapterName: text('aks_chapter_name'),
+  aksSection: varchar('aks_section', { length: 30 }),
+  aksSectionName: text('aks_section_name'),
 
   // Hierarchy for tree navigation (Issue #48)
   parentId: bigint('parent_id', { mode: 'number' }),

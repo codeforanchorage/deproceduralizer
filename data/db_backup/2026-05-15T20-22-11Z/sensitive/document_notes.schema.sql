@@ -39,7 +39,7 @@ CREATE TABLE public.document_notes (
     jurisdiction character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT now(),
     updated_at timestamp without time zone DEFAULT now(),
-    CONSTRAINT chk_document_notes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying])::text[])))
+    CONSTRAINT chk_document_notes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
 );
 
 

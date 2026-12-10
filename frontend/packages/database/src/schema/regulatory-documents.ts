@@ -76,6 +76,20 @@ export const regulatoryDocuments = pgTable('regulatory_documents', {
   rcnySection: varchar('rcny_section', { length: 50 }),
   rcnySectionName: text('rcny_section_name'),
 
+  // AAC (Alaska Administrative Code) columns.
+  // Hierarchy: title > part (optional) > chapter > article (optional) > section.
+  // aacSection holds "46.021" (chapter.section); the citation is "7 AAC 46.021".
+  aacTitle: varchar('aac_title', { length: 20 }),
+  aacTitleName: text('aac_title_name'),
+  aacPart: varchar('aac_part', { length: 20 }),
+  aacPartName: text('aac_part_name'),
+  aacChapter: varchar('aac_chapter', { length: 20 }),
+  aacChapterName: text('aac_chapter_name'),
+  aacArticle: varchar('aac_article', { length: 20 }),
+  aacArticleName: text('aac_article_name'),
+  aacSection: varchar('aac_section', { length: 50 }),
+  aacSectionName: text('aac_section_name'),
+
   // Display-optimized fields (populated by backend scripts)
   shortTitle: text('short_title'),
   levelIdentifier: text('level_identifier'),

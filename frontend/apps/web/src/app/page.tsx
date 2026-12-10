@@ -11,38 +11,27 @@ import { Alert } from '@/components/ui';
  * Home page dashboard with aggregate stats, regulatory landscape, and jurisdiction cards.
  */
 export default async function HomePage() {
-  const [
-    aggregateResult,
-    stateStatsResult,
-    guidanceNY,
-    guidanceNJ,
-    guidanceNYC,
-    burdenNY,
-    burdenNJ,
-    burdenNYC,
-    finesNY,
-    finesNJ,
-    finesNYC,
-    barrierNY,
-    barrierNJ,
-    barrierNYC,
-    barrierCategoriesResult,
-  ] = await Promise.all([
+  const [aggregateResult, stateStatsResult, barrierCategoriesResult, jurisdictionStats] = await Promise.all([
     getDashboardStats(),
     getAllStateStats(),
-    getGuidanceOverviewStats('ny'),
-    getGuidanceOverviewStats('nj'),
-    getGuidanceOverviewStats('nyc'),
-    getBarrierBurdenStats('ny'),
-    getBarrierBurdenStats('nj'),
-    getBarrierBurdenStats('nyc'),
-    getFinesOverviewStats('ny'),
-    getFinesOverviewStats('nj'),
-    getFinesOverviewStats('nyc'),
-    getBarrierStatusCounts('ny'),
-    getBarrierStatusCounts('nj'),
-    getBarrierStatusCounts('nyc'),
-    getBarrierCategories('ny'),
+    getBarrierCategories(DEFAULT_JURISDICTION),
+    Promise.all(
+      VALID_JURISDICTIONS.map(async (jurisdiction) => {
+        const [guidance, burden, fines, barrier] = await Promise.all([
+          getGuidanceOverviewStats(jurisdiction),
+          getBarrierBurdenStats(jurisdiction),
+          getFinesOverviewStats(jurisdiction),
+          getBarrierStatusCounts(jurisdiction),
+        ]);
+        return {
+          jurisdiction,
+          guidance: guidance.success ? guidance.data : null,
+          burden: burden.success ? burden.data : null,
+          fines: fines.success ? fines.data : null,
+          barrier: barrier.success ? barrier.data : null,
+        };
+      })
+    ),
   ]);
 
   // Handle errors
@@ -87,45 +76,13 @@ export default async function HomePage() {
   const aggregateStats = aggregateResult.data;
   const stateStats = stateStatsResult.data;
 
-  // Guidance
-  const guidanceByState = {
-    ny: guidanceNY.success ? guidanceNY.data : null,
-    nj: guidanceNJ.success ? guidanceNJ.data : null,
-    nyc: guidanceNYC.success ? guidanceNYC.data : null,
-  };
-  const aggregateGuidanceTotal = Object.values(guidanceByState)
-    .reduce((sum, s) => sum + (s?.total ?? 0), 0);
-  const aggregateGuidanceAgencies = Object.values(guidanceByState)
-    .reduce((sum, s) => sum + (s?.byAgency?.length ?? 0), 0);
-
-  // Burden
-  const burdenByState = {
-    ny: burdenNY.success ? burdenNY.data : null,
-    nj: burdenNJ.success ? burdenNJ.data : null,
-    nyc: burdenNYC.success ? burdenNYC.data : null,
-  };
-
-  // Fines
-  const finesByState = {
-    ny: finesNY.success ? finesNY.data : null,
-    nj: finesNJ.success ? finesNJ.data : null,
-    nyc: finesNYC.success ? finesNYC.data : null,
-  };
-  const aggregateFinesTotal = Object.values(finesByState)
-    .reduce((sum, s) => sum + (s?.total ?? 0), 0);
-  const aggregateFinesAgencies = Object.values(finesByState)
-    .reduce((sum, s) => sum + (s?.uniqueAgencies ?? 0), 0);
-
-  // Barrier
-  const barrierByState = {
-    ny: barrierNY.success ? barrierNY.data : null,
-    nj: barrierNJ.success ? barrierNJ.data : null,
-    nyc: barrierNYC.success ? barrierNYC.data : null,
-  };
-  const aggregateBarrierTotal = Object.values(barrierByState)
-    .reduce((sum, s) => sum + (s?.total ?? 0), 0);
-  const aggregateBarrierUnreviewed = Object.values(barrierByState)
-    .reduce((sum, s) => sum + (s?.unreviewed ?? 0), 0);
+  // Totals across every jurisdiction
+  const aggregateGuidanceTotal = jurisdictionStats.reduce((sum, s) => sum + (s.guidance?.total ?? 0), 0);
+  const aggregateGuidanceAgencies = jurisdictionStats.reduce((sum, s) => sum + (s.guidance?.byAgency?.length ?? 0), 0);
+  const aggregateFinesTotal = jurisdictionStats.reduce((sum, s) => sum + (s.fines?.total ?? 0), 0);
+  const aggregateFinesAgencies = jurisdictionStats.reduce((sum, s) => sum + (s.fines?.uniqueAgencies ?? 0), 0);
+  const aggregateBarrierTotal = jurisdictionStats.reduce((sum, s) => sum + (s.barrier?.total ?? 0), 0);
+  const aggregateBarrierUnreviewed = jurisdictionStats.reduce((sum, s) => sum + (s.barrier?.unreviewed ?? 0), 0);
   const barrierTopCategory = barrierCategoriesResult.success
     ? barrierCategoriesResult.data
         .filter((c) => c.category.toLowerCase() !== 'other')
@@ -162,15 +119,15 @@ export default async function HomePage() {
           <h2 className="text-lg font-semibold text-[var(--color-text)] mb-4">
             Jurisdictions
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {VALID_JURISDICTIONS.map((j) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            {jurisdictionStats.map(({ jurisdiction, guidance, burden, barrier }) => (
               <StateCard
-                key={j}
-                jurisdiction={j}
-                stats={stateStats[j]}
-                guidanceTotal={guidanceByState[j]?.total}
-                burdenStats={burdenByState[j]}
-                barrierStats={barrierByState[j]}
+                key={jurisdiction}
+                jurisdiction={jurisdiction}
+                stats={stateStats[jurisdiction]}
+                guidanceTotal={guidance?.total}
+                burdenStats={burden}
+                barrierStats={barrier}
               />
             ))}
           </div>
