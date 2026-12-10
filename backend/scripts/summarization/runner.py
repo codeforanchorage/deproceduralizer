@@ -7,7 +7,7 @@ hierarchical document summarization using Anthropic's Batch API.
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, Optional, get_args
 from pydantic import BaseModel, Field
 
 from lib.batch import BatchManager, format_batch_request
@@ -43,6 +43,7 @@ SectionType = Literal[
     "definitions", "requirements", "procedures", "prohibitions", "standards",
     "eligibility", "penalties", "fees", "forms", "reporting", "purpose", "scope", "exemptions", "reserved", "other"
 ]
+SECTION_TYPES = frozenset(get_args(SectionType))
 
 
 class SummaryResponse(BaseModel):

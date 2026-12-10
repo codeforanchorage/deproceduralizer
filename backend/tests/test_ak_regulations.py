@@ -448,3 +448,39 @@ class TestNotes:
         from scripts.ak_regulations_scraper import build_record
         record = build_record(BASE + "/7-AAC-46.021", _page(NAV + [TITLE, PART, CHAPTER, SECTION], SECTION))
         assert "Notes" not in record["cleaned_content"]
+
+
+class TestSectionVersions:
+    """LII publishes two pages when an amendment has a delayed effective date."""
+
+    OLD = "12 AAC 19.130 - [Effective until 7/1/2025] Supervised experience"
+    NEW = "12 AAC 19.130 - [Effective 7/1/2025] Supervised experience"
+
+    def test_old_version_is_superseded_from_the_boundary_date(self):
+        from datetime import date
+        from scripts.ak_regulations_scraper import version_exclusion_reason
+        assert version_exclusion_reason(self.OLD, date(2025, 6, 30)) is None
+        assert "Superseded" in version_exclusion_reason(self.OLD, date(2025, 7, 1))
+        assert "Superseded" in version_exclusion_reason(self.OLD, date(2026, 12, 10))
+
+    def test_new_version_is_excluded_until_it_takes_effect(self):
+        from datetime import date
+        from scripts.ak_regulations_scraper import version_exclusion_reason
+        assert "Future" in version_exclusion_reason(self.NEW, date(2025, 6, 30))
+        assert version_exclusion_reason(self.NEW, date(2025, 7, 1)) is None
+
+    def test_exactly_one_version_is_in_force_on_any_day(self):
+        from datetime import date
+        from scripts.ak_regulations_scraper import version_exclusion_reason
+        for day in (date(2025, 6, 30), date(2025, 7, 1), date(2025, 7, 2)):
+            in_force = [t for t in (self.OLD, self.NEW) if version_exclusion_reason(t, day) is None]
+            assert len(in_force) == 1
+
+    def test_unmarked_and_malformed_titles_are_kept(self):
+        from datetime import date
+        from scripts.ak_regulations_scraper import version_exclusion_reason
+        today = date(2026, 12, 10)
+        assert version_exclusion_reason("7 AAC 46.021 - State options", today) is None
+        assert version_exclusion_reason("7 AAC 46.020 - Head of household [Repealed]", today) is None
+        assert version_exclusion_reason("1 AAC 1.1 - [Effective until 13/45/2025] X", today) is None
+        assert version_exclusion_reason(None, today) is None

@@ -19,6 +19,7 @@ column stores "46.021".
 import json
 import logging
 import re
+from datetime import date, datetime
 from typing import Dict, Optional
 from urllib.parse import urljoin
 
@@ -491,6 +492,107 @@ def populate_display_columns() -> int:
 
 
 # =============================================================================
+# SECTION VERSIONS
+# =============================================================================
+
+# LII publishes two pages for a section whose amendment has a delayed effective
+# date: "12 AAC 19.130 - [Effective until 7/1/2025] Supervised experience" and
+# "12 AAC 19.130 - [Effective 7/1/2025] Supervised experience". Both carry the
+# same citation, so only the one in force should be analyzed.
+_VERSION_MARKER_PATTERN = re.compile(
+    r'\[Effective\s+(until\s+)?(\d{1,2}/\d{1,2}/\d{4})\]', re.IGNORECASE)
+
+VERSION_EXCLUDED_BY = 'ak_regulations_scraper'
+
+
+def version_exclusion_reason(title: str, today: date) -> Optional[str]:
+    """
+    Say why a section version is not the one in force on `today`, or None if it is.
+
+    "[Effective until D]" is superseded once D arrives; "[Effective D]" is not
+    in force before D. Titles without a marker are never excluded.
+    """
+    match = _VERSION_MARKER_PATTERN.search(title or '')
+    if not match:
+        return None
+    try:
+        boundary = datetime.strptime(match.group(2), '%m/%d/%Y').date()
+    except ValueError:
+        return None
+    if match.group(1):
+        if today >= boundary:
+            return f"Superseded version: in effect only until {match.group(2)}"
+        return None
+    if today < boundary:
+        return f"Future version: not in effect until {match.group(2)}"
+    return None
+
+
+def mark_section_versions(today: Optional[date] = None) -> int:
+    """
+    Set exclude_from_analysis on Alaska section versions that are not in force.
+
+    Also excludes a "[Reserved]" placeholder page when another page with the
+    same citation holds real text. Exclusions made by an earlier run are
+    cleared first, so a version that has since come into force is restored.
+    Returns the number of documents excluded.
+    """
+    today = today or date.today()
+    conn = get_db_connection()
+    if conn is None:
+        print("WARNING: Could not connect to database for section versions")
+        return 0
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                UPDATE regulatory_documents
+                SET exclude_from_analysis = FALSE, excluded_at = NULL,
+                    excluded_by = NULL, excluded_reason = NULL
+                WHERE jurisdiction = 'AK' AND excluded_by = %s
+            """, (VERSION_EXCLUDED_BY,))
+
+            cur.execute("""
+                SELECT id, title FROM regulatory_documents
+                WHERE jurisdiction = 'AK' AND type = 'regulation'
+                  AND hierarchy_level = 'section' AND title ~* '\\[Effective'
+            """)
+            exclusions = []
+            for doc_id, title in cur.fetchall():
+                reason = version_exclusion_reason(title, today)
+                if reason:
+                    exclusions.append((reason, doc_id))
+
+            cur.execute("""
+                SELECT stub.id FROM regulatory_documents stub
+                WHERE stub.jurisdiction = 'AK' AND stub.type = 'regulation'
+                  AND stub.hierarchy_level = 'section'
+                  AND stub.title ~* '\\[Reserved\\]\\s*$'
+                  AND EXISTS (
+                      SELECT 1 FROM regulatory_documents live
+                      WHERE live.jurisdiction = 'AK' AND live.hierarchy_level = 'section'
+                        AND live.citation = stub.citation AND live.id <> stub.id
+                        AND live.title !~* '\\[Reserved\\]\\s*$'
+                        AND live.title !~* 'Reserved\\s*$'
+                  )
+            """)
+            for (doc_id,) in cur.fetchall():
+                exclusions.append(("Reserved placeholder: another page holds this section's text", doc_id))
+
+            for reason, doc_id in exclusions:
+                cur.execute("""
+                    UPDATE regulatory_documents
+                    SET exclude_from_analysis = TRUE, excluded_at = NOW(),
+                        excluded_by = %s, excluded_reason = %s
+                    WHERE id = %s
+                """, (VERSION_EXCLUDED_BY, reason, doc_id))
+        conn.commit()
+        return len(exclusions)
+    finally:
+        conn.close()
+
+
+# =============================================================================
 # AK FULL PIPELINE (extends base)
 # =============================================================================
 
@@ -515,6 +617,8 @@ class FullPipeline(BaseFullPipeline):
             return False
         print("\n[4.5] Populating display columns (citation, short title)...")
         print(f"  Updated {populate_display_columns()} documents")
+        print("\n[4.6] Excluding section versions that are not in force...")
+        print(f"  Excluded {mark_section_versions()} documents")
         return True
 
 

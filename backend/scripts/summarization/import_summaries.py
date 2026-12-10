@@ -18,6 +18,20 @@ from pathlib import Path
 import psycopg
 
 from .db_queries import get_connection
+from .runner import SECTION_TYPES
+
+
+def normalize_section_type(section_type):
+    """
+    Map a section type outside the allowed list to "other".
+
+    The model occasionally invents a category ("criteria", "duties"); the
+    frontend filters only know the allowed ones.
+    """
+    if not section_type:
+        return section_type
+    cleaned = section_type.strip().lower()
+    return cleaned if cleaned in SECTION_TYPES else "other"
 
 
 def find_all_results_files(state: str, staging_dir: Path) -> list[Path]:
@@ -75,7 +89,7 @@ def extract_summary_data(result: dict) -> dict | None:
     return {
         "document_id": doc_id,
         "summary": summary,
-        "section_type": section_type[:50] if section_type else section_type,
+        "section_type": normalize_section_type(section_type),
         "keywords": keywords,
         "applies_to": applies_to,
         "has_form": bool(has_form),

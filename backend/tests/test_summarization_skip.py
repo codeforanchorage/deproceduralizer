@@ -60,3 +60,20 @@ class TestExistingRulesStillHold:
 
     def test_ordinary_text_is_kept(self):
         assert should_skip_content("A licensee shall keep records for three years." * 5, "Records") == (False, None)
+
+
+class TestSectionTypeNormalization:
+    """The model sometimes invents a category; imports keep only the allowed list."""
+
+    @pytest.mark.parametrize("raw, expected", [
+        ("requirements", "requirements"),
+        (" Definitions ", "definitions"),
+        ("criteria", "other"),
+        ("filing_procedures", "other"),
+        ("reserved", "reserved"),
+        ("", ""),
+        (None, None),
+    ])
+    def test_normalize(self, raw, expected):
+        from scripts.summarization.import_summaries import normalize_section_type
+        assert normalize_section_type(raw) == expected

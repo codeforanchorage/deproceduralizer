@@ -56,6 +56,7 @@ python backend/scripts/ak_regulations_scraper.py --test    # first 100 pages onl
 
 - Cache in `data/ak_scraped_data/`; hierarchy is title → part → chapter → article → section
 - After migration it also fills `citation` (`7 AAC 46.021`), `level_identifier` and `short_title`
+- LII publishes two pages for a section whose amendment has a delayed effective date (`[Effective until 7/1/2025]` and `[Effective 7/1/2025]`, same citation). After migration the loader sets `exclude_from_analysis` on the version not in force today (`excluded_by = 'ak_regulations_scraper'`); rerunning it restores a version that has since taken effect
 - Each section's content ends with a `Notes` block holding its history line and `Authority: AS ...` list; a repealed section is the notes alone
 - Requires migration `0089_add_alaska_support.sql`
 - Statute mandate checks do not run for AK (they are NY only)
