@@ -14,6 +14,7 @@ Complete guide for running the Deproceduralizer analysis pipeline on a state's r
 6. Summaries          →  summary, keywords, section_type on regulatory_documents
 7. Compliance Scan    →  compliance_issues table (regex matches)
 8. Research Pipeline  →  compliance_issue_analyses table (LLM Tier 1-3)
+8b. Statute Review    →  Tier 3 columns on compliance_issue_analyses (agents check burdensome findings against statutes; Alaska)
 9. IBR Scan           →  incorporations_by_reference table
 9b. Fines Scan        →  fines_fees_penalties table (LLM structured extraction)
 10. Barrier Pipeline    →  barrier_analyses + barrier_issues tables (LLM single-pass)
@@ -78,6 +79,18 @@ python backend/scripts/ak_statutes.py --find 47.25.975                 # look up
 - Links: scans AK regulation sections for `AS` citations and upserts `regulation_statute_links`. Citations in a section's `Authority:` note become `enabling_authority`; a missing section in a known chapter is `obsolete`; reviewed links are never overwritten
 - Upserts throughout, so re-running after a snapshot refresh updates rows in place
 - Other flags: `--skip-parse`, `--skip-db`, `--hierarchy-only`
+
+To refresh stale Alaska regulation text from the same snapshot (run after the AK scrape):
+```bash
+python backend/scripts/ak_regulations_refresh.py                             # dry run: report only
+python backend/scripts/ak_regulations_refresh.py --execute --reset-analysis  # update text, clear what was derived from it
+```
+
+- **Why:** Cornell LII updates quarterly and lags akleg.gov, so findings were being made on wording that had since been amended. The snapshot is current to the latest monthly Register.
+- **Not a wholesale swap.** Each source has flaws (Cornell: stale sections and typos; snapshot: some dropped tables and word spacing). A section is replaced only when the snapshot's Register number is higher than the latest Register in the section's `Notes`, the wording differs, the snapshot marks it active, and no table would be lost. The dry run reports how many sections fell out at each test. In December 2026 this refreshed 378 of 25,603 sections.
+- `--reset-analysis` clears each refreshed section's summary and deletes its compliance matches and analyses. Then re-run, in order: summarization (Step 6), cross-references (Step 5), `ak_statutes.py --links-only`, the regex scan (Step 7), and the research pipeline (Step 8, costs money: ask first)
+- Writes the list of refreshed sections to `data/ak_regulations_refresh.json`
+- Sections that exist only in the snapshot (new since the scrape) are not added; re-scrape to pick those up
 
 For NJ statutes (separate from NJAC regulations):
 ```bash
@@ -585,6 +598,36 @@ See `.claude/skills/research-pipeline/SKILL.md` for full documentation including
 |------|------|
 | $1-60+ depending on scope | Hours (batch), minutes (realtime) |
 
+### Step 8b: Statute Review of Burdensome Findings (Alaska)
+
+The research pipeline classifies a requirement as burdensome without reading the enabling statutes. The statute review gives each burdensome finding to an agent that can read the statutes (for Alaska, the Code for Anchorage Alaska Law MCP server) and asks whether the conclusion holds.
+
+```bash
+cd backend
+
+# 1. Export unreviewed burdensome findings into batches of 15
+python3 -m scripts.statute_review.export_findings --state ak --out ../data/statute_review/in
+
+# 2. Give each batch_N.json and scripts/statute_review/BRIEF.md to a reviewing agent.
+#    Each agent writes a result file with the same name into ../data/statute_review/out
+
+# 3. Validate and preview, then write the results
+python3 -m scripts.statute_review.apply_reviews --state ak --in ../data/statute_review/in --results ../data/statute_review/out
+python3 -m scripts.statute_review.apply_reviews --state ak --in ../data/statute_review/in --results ../data/statute_review/out --execute
+```
+
+- Each finding is checked four ways: does the regulation say it, is it the agency's choice or the legislature's, is there a federal mandate, and is the severity fair
+- Results go in the Tier 3 columns with `tier3_trigger_reason = 'in_session_review'`, so they are distinguishable from the pipeline's own web-search Tier 3. `tier3_flags` holds `statute_mandate` (`required` / `authorized` / `silent` / `not_checked`), the statutes read, factual errors found in the earlier summary, and the evidence gap
+- `review_summary` is replaced by the reviewer's reasoning; the original is kept in `tier3_flags.original_review_summary`
+- The Tier 3 severity-adjustment column only allows -3..+3; a larger change is stored in `tier3_flags.severity_change` and `final_severity` always holds the reviewed value
+- One jurisdiction-wide rule is applied for Alaska: Title 12 licensing-fee findings are `justified` under AS 08.01.065 (fees must recover each occupation's regulatory costs). The reviewer's own call is kept in `tier3_flags.reviewer_classification`
+- **First run (December 2026):** all 522 Alaska burdensome findings. 331 stayed burdensome, 148 became justified, 43 were unrelated; no finding kept a severity of 7 or higher. The agents ran inside a Claude Code session, so there was no API charge
+- Limits: federal law was checked by web search for only a few findings, and whether an agency already accepts electronic filing in practice was rarely confirmable
+
+| Cost | Time |
+|------|------|
+| Agent usage only (no pipeline API calls) | ~4 minutes per batch of 15; batches run in parallel |
+
 ### Step 9: Scan Incorporations by Reference
 
 ```bash
@@ -979,6 +1022,9 @@ These scripts help plan runs without making API calls or writing to the database
 | Command | Purpose |
 |---------|---------|
 | `python backend/scripts/estimate_compliance_run.py` | Token/cost/time estimates for research pipeline |
+| `python backend/scripts/ak_regulations_refresh.py` | Refresh stale AAC sections from the akleg.gov snapshot (dry run by default) |
+| `cd backend && python3 -m scripts.statute_review.export_findings --state ak --out DIR` | Export burdensome findings in batches for statute review |
+| `cd backend && python3 -m scripts.statute_review.apply_reviews --state ak --in DIR --results DIR` | Validate statute review results and write them to the Tier 3 columns (dry run by default) |
 | `python backend/scripts/analyze_compliance_coverage.py` | Document overlap across issue types |
 | `python backend/scripts/analyze_patterns.py` | Regex pattern coverage analysis (DuckDB) |
 | `python backend/scripts/verify_langfuse.py` | Test Langfuse observability integration |

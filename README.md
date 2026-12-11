@@ -74,7 +74,7 @@ Cornell Law Website (Regulations + Statutes)
         ↓
     PostgreSQL (Neon)
         ↓
-    Analysis Pipeline (13 steps — see "Analysis Pipeline" below for the
+    Analysis Pipeline (14 steps — see "Analysis Pipeline" below for the
                        canonical sequence; plus a separate Guidance Import
                        pipeline that loads sub-regulatory documents)
         ↓
@@ -148,7 +148,7 @@ Open http://localhost:3010 to browse the application immediately (assuming the d
 ### Run the Pipeline
 
 <!-- metric: PIPELINE_STEPS=13 -->
-The full analysis pipeline has 13 steps (plus a separate guidance-import pipeline). For a quick demo on a single title:
+The full analysis pipeline has 14 steps (plus a separate guidance-import pipeline). For a quick demo on a single title:
 
 ```bash
 # Scrape NY regulations (includes DB migration)
@@ -504,6 +504,33 @@ python scripts/generate_prompt_types.py
    git push origin main
    ```
    Vercel auto-deploys from the `main` branch. You can also push a branch and promote it in the Vercel dashboard.
+
+Project settings that matter:
+
+- **Root Directory:** `frontend/apps/web`. The install and build commands come from `frontend/apps/web/vercel.json`.
+- **Environment variables:** `DATABASE_URL` (a Neon pooled connection string) and `SITE_PASSWORD`, for both Production and Preview.
+- **GitHub connection:** the Vercel GitHub app must be installed on the repository's owner. Vercel's Hobby plan will not deploy a private repository owned by an organization.
+- **Hobby plan limits:** an Edge Function may not exceed 1 MB, which is why the Open Graph image is rendered on the Node.js runtime at build time.
+- **Preview deployments skip the site password** (see Authentication in `CLAUDE.md`), so keep Vercel Authentication on for previews under Deployment Protection.
+- **The site password is client-side.** It keeps casual visitors out; it is not access control. The review forms write to the database through server actions, so protect a public deployment with Vercel Authentication or point it at a read-only database role.
+
+### Hosted database (Neon)
+
+The app's database client targets Neon. To load a hosted copy from a local database:
+
+```bash
+# Dump without the pipeline bookkeeping tables the website never reads
+pg_dump -Fc --no-owner --no-privileges \
+  --exclude-table-data=prompt_templates --exclude-table-data=llm_api_cache \
+  "$LOCAL_DATABASE_URL" > hosted.dump
+
+# Restore over the direct (non-pooled) connection string
+pg_restore -d "$NEON_DIRECT_URL" --no-owner --no-privileges -j 4 hosted.dump
+```
+
+- Excluding those two tables took the December 2026 database from 1.3 GB to about 450 MB (Neon's reported size), inside the 1 GB of storage Neon's Free plan allows per project. The restore reports two skipped foreign keys from `compliance_issue_analyses` to `prompt_templates`; that is expected.
+- Use the pooled connection string for the app and the direct one for restores and migrations.
+- Give Preview deployments their own Neon branch so test edits never reach production data.
 
 ## Data Coverage
 
