@@ -237,7 +237,28 @@ class BatchManager:
 
         return batch_id
 
-    def find_resumable_batch(self, batch_name: str, expected_count: int = 0) -> Optional[str]:
+    def _batch_covers_requests(self, batch_dir: str, requests: list[dict]) -> bool:
+        """
+        True if the batch saved in batch_dir was built from exactly these requests.
+
+        A batch is only worth resuming if it answers the questions being asked
+        now. Without this check, an old finished batch with the same name prefix
+        is "resumed" forever, and its results are attached to documents whose
+        text, summary or prompt has changed since.
+        """
+        requests_file = Path(batch_dir) / 'requests.json'
+        try:
+            stored = json.loads(requests_file.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            return False
+        for request in requests:
+            saved = stored.get(request.get('custom_id'))
+            if saved is None or saved.get('params') != request.get('params'):
+                return False
+        return True
+
+    def find_resumable_batch(self, batch_name: str, expected_count: int = 0,
+                             requests: Optional[list[dict]] = None) -> Optional[str]:
         """
         Check if there's a resumable batch matching the given batch_name prefix.
 
@@ -251,6 +272,10 @@ class BatchManager:
             expected_count: If > 0, only match batches with at least this many
                 requests (prevents matching a small test batch when resuming a
                 large production run)
+            requests: The requests about to be submitted. When given, a batch is
+                only resumed if its saved requests.json holds every one of them
+                with identical params, so results are never reused for changed
+                documents or prompts.
 
         Returns:
             Batch API ID if a resumable batch is found, None otherwise
@@ -274,6 +299,10 @@ class BatchManager:
             dir_name = Path(dir_path).name
             if dir_name.startswith(batch_name):
                 candidate_ids.append(batch_id)
+
+        if requests is not None:
+            candidate_ids = [batch_id for batch_id in candidate_ids
+                             if self._batch_covers_requests(mapping[batch_id], requests)]
 
         if not candidate_ids:
             return None
@@ -750,7 +779,8 @@ def run_batch_tier(
         return "cache"
 
     # Check for a resumable batch (submitted but polling died before import)
-    batch_id = manager.find_resumable_batch(batch_name, expected_count=len(uncached_requests))
+    batch_id = manager.find_resumable_batch(batch_name, expected_count=len(uncached_requests),
+                                            requests=uncached_requests)
     if batch_id:
         print(f"  Resuming existing batch {batch_id} instead of re-submitting")
     else:

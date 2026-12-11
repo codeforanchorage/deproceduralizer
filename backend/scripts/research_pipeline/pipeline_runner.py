@@ -939,7 +939,7 @@ def _submit_batch(requests, tier_key, batch_manager, out,
     # Use prefix without run_id since run_id changes every invocation
     # Pass expected_count to avoid matching smaller batches from test runs
     resume_prefix = f"{jurisdiction}_{issue_label}_{tier_key}{source_suffix}"
-    batch_id = batch_manager.find_resumable_batch(resume_prefix, expected_count=len(requests))
+    batch_id = batch_manager.find_resumable_batch(resume_prefix, expected_count=len(requests), requests=requests)
     if batch_id:
         tier_num = int(tier_key[-1]) if tier_key[-1].isdigit() else 0
         tier_out = DualOutput(logger=None, tier=tier_num) if tier_num else out

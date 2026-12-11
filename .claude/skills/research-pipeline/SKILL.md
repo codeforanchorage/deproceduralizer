@@ -174,6 +174,8 @@ The pipeline automatically resumes interrupted runs:
 
 **Override resume**: Use `--force-rerun` to reprocess everything
 
+**Batch reuse**: before submitting a tier, the pipeline looks for an earlier batch with the same name prefix (`AK_multi_tier1`) that is still running or finished without being imported, and reuses it instead of paying twice. A batch is reused only if its saved `requests.json` contains every request about to be sent with identical params (`BatchManager.find_resumable_batch(..., requests=...)`). Before that check existed, re-running a state after its text, summaries or prompts changed silently attached the old batch's results to the changed documents and reported the old token counts as cost.
+
 ## State Machine
 
 The pipeline uses an 8-state machine to track processing units through tiers.

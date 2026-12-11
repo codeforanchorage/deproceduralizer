@@ -358,3 +358,60 @@ class TestResultProcessorGracefulDegradation:
 
         # Processing should complete (even if Langfuse logging was skipped)
         assert len(succeeded) + len(failed) == 1
+
+
+# =============================================================================
+# UNIT TESTS - BatchManager.find_resumable_batch
+# =============================================================================
+
+
+class TestFindResumableBatch:
+    """A finished batch is resumed only when it was built from the same requests."""
+
+    BATCH_ID = "msgbatch_old"
+
+    def _manager(self, tmp_path, stored_requests):
+        from lib.batch import BatchManager
+
+        batch_dir = tmp_path / "AK_multi_tier1_run1"
+        batch_dir.mkdir()
+        (batch_dir / "requests.json").write_text(json.dumps({r["custom_id"]: r for r in stored_requests}))
+        (tmp_path / "batch_mapping.json").write_text(json.dumps({self.BATCH_ID: str(batch_dir)}))
+        manager = BatchManager(batches_dir=tmp_path, client=Mock())
+        manager.list_active_batches = Mock(return_value=[])
+        manager.get_batch_status = Mock(return_value={"status": "ended", "succeeded": len(stored_requests)})
+        return manager
+
+    @staticmethod
+    def _request(custom_id, text):
+        return {"custom_id": custom_id, "params": {"model": "m", "messages": [{"role": "user", "content": text}]}}
+
+    def test_identical_requests_are_resumed(self, tmp_path):
+        stored = [self._request("fee_1", "fee is $125"), self._request("fee_2", "fee is $50")]
+        manager = self._manager(tmp_path, stored)
+        assert manager.find_resumable_batch("AK_multi_tier1", expected_count=2, requests=stored) == self.BATCH_ID
+
+    def test_subset_of_a_larger_batch_is_resumed(self, tmp_path):
+        stored = [self._request("fee_1", "fee is $125"), self._request("fee_2", "fee is $50")]
+        manager = self._manager(tmp_path, stored)
+        assert manager.find_resumable_batch("AK_multi_tier1", requests=stored[:1]) == self.BATCH_ID
+
+    def test_changed_document_text_is_not_resumed(self, tmp_path):
+        """The bug this guards against: stale results attached to an amended section."""
+        manager = self._manager(tmp_path, [self._request("fee_1", "fee is $125")])
+        current = [self._request("fee_1", "fee is $100")]
+        assert manager.find_resumable_batch("AK_multi_tier1", expected_count=1, requests=current) is None
+
+    def test_request_missing_from_the_old_batch_is_not_resumed(self, tmp_path):
+        manager = self._manager(tmp_path, [self._request("fee_1", "fee is $125")])
+        current = [self._request("fee_1", "fee is $125"), self._request("fee_9", "new match")]
+        assert manager.find_resumable_batch("AK_multi_tier1", requests=current) is None
+
+    def test_missing_requests_file_is_not_resumed(self, tmp_path):
+        manager = self._manager(tmp_path, [self._request("fee_1", "fee is $125")])
+        (tmp_path / "AK_multi_tier1_run1" / "requests.json").unlink()
+        assert manager.find_resumable_batch("AK_multi_tier1", requests=[self._request("fee_1", "fee is $125")]) is None
+
+    def test_without_requests_the_old_behaviour_is_kept(self, tmp_path):
+        manager = self._manager(tmp_path, [self._request("fee_1", "fee is $125")])
+        assert manager.find_resumable_batch("AK_multi_tier1", expected_count=1) == self.BATCH_ID
