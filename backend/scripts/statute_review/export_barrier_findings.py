@@ -12,14 +12,20 @@ Usage (from backend/):
     python -m scripts.statute_review.export_barrier_findings --state ak --out ../data/barrier_review/in
     python -m scripts.statute_review.export_barrier_findings --state ak --out DIR --min-severity 8
     python -m scripts.statute_review.export_barrier_findings --state ak --out DIR --include-reviewed
+    python -m scripts.statute_review.export_barrier_findings --state ak --out DIR \\
+        --min-severity 1 --max-severity 6 --sample 200
 
 Findings that already carry a review tag are skipped unless --include-reviewed
-is given, so a second run picks up where the first stopped.
+is given, so a second run picks up where the first stopped. --sample draws a
+random sample (repeatable with --seed) to estimate how much of a large pile
+holds up without reviewing all of it.
 """
 
 import argparse
 import json
+import random
 from pathlib import Path
+from typing import Optional
 
 from lib.db import get_db_connection
 from lib.jurisdictions import VALID_JURISDICTIONS_LOWER
@@ -29,26 +35,44 @@ REVIEW_TAG_PREFIX = 'statute_review:'
 DEFAULT_MIN_SEVERITY = 7
 
 
-def fetch_findings(state: str, min_severity: int, include_reviewed: bool) -> list[dict]:
+def fetch_findings(state: str, min_severity: int, include_reviewed: bool,
+                   max_severity: int = 10, sample: Optional[int] = None,
+                   seed: int = 0) -> list[dict]:
     conn = get_db_connection()
     if conn is None:
         raise RuntimeError("Could not connect to database")
     reviewed_clause = "" if include_reviewed else (
         "AND NOT EXISTS (SELECT 1 FROM unnest(i.tags) AS tag WHERE tag LIKE %s)")
-    params: list = [state.upper(), min_severity]
+    params: list = [state.upper(), min_severity, max_severity]
     if not include_reviewed:
         params.append(REVIEW_TAG_PREFIX + '%')
+    order = "ORDER BY d.citation NULLS LAST, i.category, i.id"
     try:
         with conn.cursor() as cur:
+            if sample is not None:
+                # Choose the ids first, so the text of the whole pile is not fetched.
+                cur.execute(f"""
+                    SELECT i.id
+                    FROM barrier_issues i
+                    JOIN regulatory_documents d ON d.id = i.document_id
+                    WHERE d.jurisdiction = %s AND i.severity BETWEEN %s AND %s
+                      {reviewed_clause}
+                    ORDER BY i.id
+                """, params)
+                ids = [row[0] for row in cur.fetchall()]
+                chosen = random.Random(seed).sample(ids, min(sample, len(ids)))
+                print(f"  Sampled {len(chosen)} of {len(ids)} findings (seed {seed})")
+                reviewed_clause = "AND i.id = ANY(%s)"
+                params = params[:3] + [chosen]
             cur.execute(f"""
                 SELECT i.id, i.category, i.severity, i.confidence, i.explanation,
                        i.text_examples, i.matched_phrases, i.implementation_approach,
                        d.id, d.citation, d.title, d.content, d.url
                 FROM barrier_issues i
                 JOIN regulatory_documents d ON d.id = i.document_id
-                WHERE d.jurisdiction = %s AND i.severity >= %s
+                WHERE d.jurisdiction = %s AND i.severity BETWEEN %s AND %s
                   {reviewed_clause}
-                ORDER BY d.citation NULLS LAST, i.category, i.id
+                {order}
             """, params)
             rows = cur.fetchall()
     finally:
@@ -83,11 +107,17 @@ def main():
     parser.add_argument('--batch-size', type=int, default=12, help='Findings per batch (default: 12)')
     parser.add_argument('--min-severity', type=int, default=DEFAULT_MIN_SEVERITY,
                         help=f'Lowest severity to export (default: {DEFAULT_MIN_SEVERITY})')
+    parser.add_argument('--max-severity', type=int, default=10,
+                        help='Highest severity to export (default: 10)')
+    parser.add_argument('--sample', type=int,
+                        help='Export a random sample of this many findings instead of all')
+    parser.add_argument('--seed', type=int, default=0, help='Seed for --sample (default: 0)')
     parser.add_argument('--include-reviewed', action='store_true',
                         help='Also export findings that already have a review tag')
     args = parser.parse_args()
 
-    findings = fetch_findings(args.state, args.min_severity, args.include_reviewed)
+    findings = fetch_findings(args.state, args.min_severity, args.include_reviewed,
+                              args.max_severity, args.sample, args.seed)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     for stale in out_dir.glob('batch_*.json'):

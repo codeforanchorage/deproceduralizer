@@ -6,12 +6,14 @@ A pipeline read sections of the Alaska Administrative Code (AAC) and listed
 "barriers": features of the text that make a rule hard to carry out or hard on
 the public (dead references, notarization, fixed technology, unclear
 delegation, and so on). A model rated each one 1-10. It worked from our scraped
-copy of the text and never read the statutes. Your batch file holds findings it
-rated 7 or higher. Verify each one independently.
+copy of the text and never read the statutes. Your batch file holds some of its
+findings: either those it rated 7 or higher, or a random sample of the lower
+ratings. Verify each one independently.
 
 You are a reviewer, not an advocate for the earlier analysis. Expect much of it
-to be overstated: in an earlier review of this project's findings, severity was
-too high in nearly every case, usually by 3 points or more.
+to be overstated: in an earlier review of this project's findings rated 7 or
+higher, severity was too high in nearly every case, usually by 3 points or
+more. A finding rated 2-4 may well be fairly rated; say so when it is.
 
 ## Input
 Your batch file is a JSON list. Each item has: `issue_id`, `category`,

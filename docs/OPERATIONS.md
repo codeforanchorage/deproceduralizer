@@ -1031,7 +1031,7 @@ These scripts help plan runs without making API calls or writing to the database
 | `python backend/scripts/ak_regulations_refresh.py` | Refresh stale AAC sections from the akleg.gov snapshot; `--add-missing` adds sections Cornell lacks; `--citation` replaces named sections whose Cornell text is wrong (dry run by default) |
 | `cd backend && python3 -m scripts.statute_review.export_findings --state ak --out DIR` | Export burdensome findings in batches for statute review |
 | `cd backend && python3 -m scripts.statute_review.apply_reviews --state ak --in DIR --results DIR` | Validate statute review results and write them to the Tier 3 columns (dry run by default) |
-| `cd backend && python3 -m scripts.statute_review.export_barrier_findings --state ak --out DIR` | Export barrier findings rated 7+ in batches for review against the statutes and the official text (brief: `BARRIER_BRIEF.md`) |
+| `cd backend && python3 -m scripts.statute_review.export_barrier_findings --state ak --out DIR` | Export barrier findings rated 7+ in batches for review against the statutes and the official text (brief: `BARRIER_BRIEF.md`). `--min-severity`/`--max-severity` set the range; `--sample N` (with `--seed`) exports a random sample, e.g. `--min-severity 1 --max-severity 6 --sample 200` to test the lower ratings |
 | `cd backend && python3 -m scripts.statute_review.apply_barrier_reviews --state ak --in DIR --results DIR` | Validate barrier review results; set the reviewed severity, add `statute_review:<verdict>` and `original_severity:<n>` tags and a team note (dry run by default) |
 | `python backend/scripts/analyze_compliance_coverage.py` | Document overlap across issue types |
 | `python backend/scripts/analyze_patterns.py` | Regex pattern coverage analysis (DuckDB) |
