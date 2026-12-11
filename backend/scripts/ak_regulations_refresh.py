@@ -23,9 +23,15 @@ Usage:
     python ak_regulations_refresh.py --execute             # update section text
     python ak_regulations_refresh.py --execute --reset-analysis
     python ak_regulations_refresh.py --snapshot path/to/law.sqlite
+    python ak_regulations_refresh.py --citation "7 AAC 50.825" "12 AAC 52.430" --execute
 
     python ak_regulations_refresh.py --add-missing         # dry run: list sections to add
     python ak_regulations_refresh.py --add-missing --execute
+
+--citation refreshes the named sections even when the snapshot is not at a
+newer Register. Use it for sections whose Cornell text is known to be wrong
+(garbled words, unfilled "{effective date}" placeholders, old text left in).
+The other three tests still apply.
 
 --add-missing adds sections the snapshot has in force that Cornell does not have
 at all (new sections adopted since Cornell's last update). A new section goes
@@ -104,22 +110,25 @@ def build_content(text: str, history: Optional[str], authority: List[str]) -> st
     return f"{body}\n\nNotes\n" + '\n'.join(notes) if notes else body
 
 
-def refresh_reason(db_content: str, snapshot_row: Dict) -> Optional[str]:
+def refresh_reason(db_content: str, snapshot_row: Dict, require_newer: bool = True) -> Optional[str]:
     """
     Say why a section should NOT be refreshed, or None if it should.
 
     Returning the reason (rather than a bool) lets the dry run report how many
-    sections fell out at each test.
+    sections fell out at each test. require_newer=False skips the Register
+    comparison, for sections named with --citation because the Cornell text is
+    known to be wrong at the same Register (garbled words, leftover old text).
     """
     if snapshot_row.get('status') != 'active':
         return 'snapshot not active'
     body, notes = split_notes(db_content)
-    db_register = latest_register(notes)
-    snapshot_register = snapshot_row.get('register')
-    if db_register is None or snapshot_register is None:
-        return 'no register to compare'
-    if snapshot_register <= db_register:
-        return 'not newer'
+    if require_newer:
+        db_register = latest_register(notes)
+        snapshot_register = snapshot_row.get('register')
+        if db_register is None or snapshot_register is None:
+            return 'no register to compare'
+        if snapshot_register <= db_register:
+            return 'not newer'
     if wording(body) == wording(snapshot_row.get('text')):
         return 'same wording'
     if '|' in body and '|' not in (snapshot_row.get('text') or ''):
@@ -140,8 +149,15 @@ def read_snapshot(snapshot_path: Path) -> Dict[str, Dict]:
     return {row['citation']: dict(row) for row in rows}
 
 
-def find_stale_sections(snapshot: Dict[str, Dict]) -> tuple[List[Dict], Dict[str, int]]:
-    """Compare every analyzable AK section with the snapshot."""
+def find_stale_sections(snapshot: Dict[str, Dict],
+                        citations: Optional[List[str]] = None) -> tuple[List[Dict], Dict[str, int]]:
+    """
+    Compare every analyzable AK section with the snapshot.
+
+    With citations, compare only those sections and do not require the
+    snapshot to carry a newer Register.
+    """
+    wanted = set(citations) if citations else None
     conn = get_db_connection()
     if conn is None:
         raise RuntimeError("Could not connect to database")
@@ -159,8 +175,11 @@ def find_stale_sections(snapshot: Dict[str, Dict]) -> tuple[List[Dict], Dict[str
 
     stale, skipped = [], {}
     for doc_id, citation, content in documents:
+        if wanted is not None and citation not in wanted:
+            continue
         row = snapshot.get(citation)
-        reason = 'not in snapshot' if row is None else refresh_reason(content or '', row)
+        reason = 'not in snapshot' if row is None else refresh_reason(
+            content or '', row, require_newer=wanted is None)
         if reason:
             skipped[reason] = skipped.get(reason, 0) + 1
             continue
@@ -352,6 +371,9 @@ def main():
     parser.add_argument('--execute', action='store_true', help='Write changes (default is a dry run)')
     parser.add_argument('--reset-analysis', action='store_true',
                         help='Also clear summaries and delete compliance matches and analyses for refreshed sections')
+    parser.add_argument('--citation', nargs='+', metavar='CITATION',
+                        help='Refresh only these sections (e.g. "7 AAC 50.825"), even when the snapshot '
+                             'is not at a newer Register. For sections whose Cornell text is known to be wrong')
     parser.add_argument('--add-missing', action='store_true',
                         help='Add sections in force at akleg.gov that the database lacks, instead of refreshing')
     args = parser.parse_args()
@@ -387,7 +409,7 @@ def main():
         print("      pipeline (ask before running it).")
         return
 
-    stale, skipped = find_stale_sections(snapshot)
+    stale, skipped = find_stale_sections(snapshot, args.citation)
     print(f"\nStale sections to refresh: {len(stale)}")
     for reason, count in sorted(skipped.items(), key=lambda item: -item[1]):
         print(f"  left alone ({reason}): {count}")

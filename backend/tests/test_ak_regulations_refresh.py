@@ -68,6 +68,22 @@ class TestRefreshReason:
         assert refresh_reason(with_table, snapshot(text="| Fee | Amount |\n| License | $150 |")) is None
 
 
+class TestNamedSections:
+    """--citation: the Cornell text is known to be wrong at the same Register."""
+
+    def test_same_register_is_refreshed_when_named(self):
+        assert refresh_reason(DB, snapshot(register=202), require_newer=False) is None
+
+    def test_missing_register_is_refreshed_when_named(self):
+        assert refresh_reason("(a) Text.\n\nNotes\nEff. 1/1/60", snapshot(), require_newer=False) is None
+
+    def test_other_tests_still_apply_when_named(self):
+        assert refresh_reason(DB, snapshot(status="repealed"), require_newer=False) == "snapshot not active"
+        with_table = "| Fee | Amount |\n| License | $100 |\n\nNotes\nEff. 1/1/2010, Register 202"
+        assert refresh_reason(with_table, snapshot(text="Fee Amount License $150"),
+                              require_newer=False) == "would lose a table"
+
+
 class TestBuildContent:
     def test_layout_matches_the_scraper(self):
         content = build_content("(a) Text.", "Eff. 1/1/2000, Register 152", ["AS 08.01.065", "AS 08.63.050"])

@@ -86,12 +86,14 @@ python backend/scripts/ak_regulations_refresh.py                             # d
 python backend/scripts/ak_regulations_refresh.py --execute --reset-analysis  # update text, clear what was derived from it
 python backend/scripts/ak_regulations_refresh.py --add-missing               # dry run: list sections Cornell lacks
 python backend/scripts/ak_regulations_refresh.py --add-missing --execute     # add them
+python backend/scripts/ak_regulations_refresh.py --citation "7 AAC 50.825" --execute  # replace a section whose Cornell text is wrong
 ```
 
 - **Why:** Cornell LII updates quarterly and lags akleg.gov, so findings were being made on wording that had since been amended. The snapshot is current to the latest monthly Register.
 - **Not a wholesale swap.** Each source has flaws (Cornell: stale sections and typos; snapshot: some dropped tables and word spacing). A section is replaced only when the snapshot's Register number is higher than the latest Register in the section's `Notes`, the wording differs, the snapshot marks it active, and no table would be lost. The dry run reports how many sections fell out at each test. In December 2026 this refreshed 378 of 25,603 sections.
 - `--reset-analysis` clears each refreshed section's summary and deletes its compliance matches and analyses. Then re-run, in order: summarization (Step 6), cross-references (Step 5), `ak_statutes.py --links-only`, the regex scan (Step 7), and the research pipeline (Step 8, costs money: ask first)
 - Writes the list of refreshed sections to `data/ak_regulations_refresh.json`
+- `--citation` replaces the named sections even when the snapshot is not at a newer Register, for sections whose Cornell text is wrong at the same Register (garbled words, unfilled `{effective date}` placeholders, old text left in). The other tests still apply. In December 2026 the barrier review found 47 such sections and 46 were replaced
 - `--add-missing` adds sections the snapshot has in force that Cornell does not have at all (adopted since Cornell's last update). Each goes under the article whose existing section numbers span it; a number outside every article's span may open an article the database lacks, so it goes directly under its chapter. A section whose chapter is not in the database is reported and left out. New rows link to `https://www.akleg.gov/basis/aac.asp#<title>.<chapter>.<section>` and are listed in `data/ak_regulations_added.json`. In December 2026 this added 116 sections (89 directly under a chapter; `11 AAC 98.010` left out). Then run `refresh_hierarchy_stats.py --state ak`, summarization, cross-references, `ak_statutes.py --links-only`, the regex scan, and the research pipeline (ask first)
 - A later full Cornell scrape deletes these rows in its stale-document cleanup, because their URLs are not Cornell pages. Run `--add-missing` again afterwards; sections Cornell has picked up by then are no longer missing and are not added twice
 
@@ -1026,9 +1028,11 @@ These scripts help plan runs without making API calls or writing to the database
 | Command | Purpose |
 |---------|---------|
 | `python backend/scripts/estimate_compliance_run.py` | Token/cost/time estimates for research pipeline |
-| `python backend/scripts/ak_regulations_refresh.py` | Refresh stale AAC sections from the akleg.gov snapshot; `--add-missing` adds sections Cornell lacks (dry run by default) |
+| `python backend/scripts/ak_regulations_refresh.py` | Refresh stale AAC sections from the akleg.gov snapshot; `--add-missing` adds sections Cornell lacks; `--citation` replaces named sections whose Cornell text is wrong (dry run by default) |
 | `cd backend && python3 -m scripts.statute_review.export_findings --state ak --out DIR` | Export burdensome findings in batches for statute review |
 | `cd backend && python3 -m scripts.statute_review.apply_reviews --state ak --in DIR --results DIR` | Validate statute review results and write them to the Tier 3 columns (dry run by default) |
+| `cd backend && python3 -m scripts.statute_review.export_barrier_findings --state ak --out DIR` | Export barrier findings rated 7+ in batches for review against the statutes and the official text (brief: `BARRIER_BRIEF.md`) |
+| `cd backend && python3 -m scripts.statute_review.apply_barrier_reviews --state ak --in DIR --results DIR` | Validate barrier review results; set the reviewed severity, add `statute_review:<verdict>` and `original_severity:<n>` tags and a team note (dry run by default) |
 | `python backend/scripts/analyze_compliance_coverage.py` | Document overlap across issue types |
 | `python backend/scripts/analyze_patterns.py` | Regex pattern coverage analysis (DuckDB) |
 | `python backend/scripts/verify_langfuse.py` | Test Langfuse observability integration |

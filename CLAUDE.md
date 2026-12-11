@@ -128,8 +128,8 @@ When working on the Next.js frontend, follow these patterns:
 - Use `scripts.barrier_pipeline.cli` for the single-pass Barrier analysis.
 - Use `scripts.summarization.cli` for hierarchical document summarization.
 - Use `backend/scripts/fines_scanner.py` for fines, fees & penalties extraction.
-- Use `scripts.statute_review` (export_findings, apply_reviews) to check burdensome findings against the statutes; the reviewer brief is `backend/scripts/statute_review/BRIEF.md`.
-- Use `backend/scripts/ak_regulations_refresh.py` to refresh stale AAC sections from the akleg.gov snapshot, and with `--add-missing` to add sections Cornell lacks (dry run by default).
+- Use `scripts.statute_review` (export_findings, apply_reviews) to check burdensome findings against the statutes; the reviewer brief is `backend/scripts/statute_review/BRIEF.md`. For barrier findings use export_barrier_findings and apply_barrier_reviews with `BARRIER_BRIEF.md`.
+- Use `backend/scripts/ak_regulations_refresh.py` to refresh stale AAC sections from the akleg.gov snapshot, with `--add-missing` to add sections Cornell lacks, and with `--citation` to replace named sections whose Cornell text is wrong (dry run by default).
 - When adding/removing backend scripts, update `docs/OPERATIONS.md`.
 - Scrapers handle migration automatically via `lib.migration.migrate_regulations_to_db()`.
 
