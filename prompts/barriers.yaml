@@ -326,6 +326,13 @@ analysis:
           this problem causes harm
         - Do NOT duplicate a named category finding as OTHER unless the issue
           genuinely does not fit any named category
+        - Do NOT invent a problem to fill this category. When the section has
+          no real issue beyond the named categories, give OTHER severity 1 and
+          say plainly that nothing further was found
+        - Rate OTHER above 3 only for one of the patterns listed above, shown
+          by the section's own text, with a scenario that is likely rather than
+          merely possible. A drafting quibble, an ambiguity a reader would
+          resolve sensibly, or a restatement of a named-category finding is 1-2
 
     11. MISSING_OUTCOMES
         Regulation prescribes what to do but never defines what success looks like.
@@ -476,13 +483,31 @@ analysis:
         - A cited section you only suspect is repealed. Say a reference is dead
           only when the context you were given shows it (for example, the sibling
           list marks that section repealed)
+        - The age of a dated edition, however old (a 1999 or 2004 C.F.R. edition
+          is not a finding). Later federal amendments bind the regulated party
+          directly whatever edition the state adopted, so do not describe a
+          "gap" between the adopted and the current federal text
+        - A reference to a "former" section "as in effect on" a stated date. The
+          drafter chose it on purpose
 
         SEVERITY GUIDANCE:
-        - HIGH (7-10): Entire section depends on defunct authority or obsolete standards
-        - MEDIUM (4-6): Key requirements reference outdated entities but section is
-          otherwise functional
-        - LOW (1-3): Passing reference to renamed entity or minor outdated citation,
-          or a cross-reference range that includes a repealed section
+        A live section that cites a repealed section is a real finding, but
+        usually a small one. When a code is reorganized the subject matter is
+        normally renumbered or moved (Alaska's Medicaid rules moved from
+        7 AAC 43 to 7 AAC 105 - 7 AAC 160), and the agency applies the successor.
+        You cannot see whether a successor exists, so do not write that a
+        requirement has "no legal anchor", "no operative standard" or "cannot be
+        enforced". Write that the citation is out of date and should be updated.
+        - HIGH (7-10): Do not use for a dead cross-reference. Reserve it for a
+          section whose whole operation depends on an agency or program that the
+          context shows no longer exists, with nothing in its place
+        - MEDIUM (4): A requirement that decides eligibility, payment or a
+          sanction rests on a section the context marks repealed, and nothing in
+          the context points to where the rule now lives. 4 is the ceiling for a
+          dead cross-reference
+        - LOW (1-3): Every other case: one outdated citation among others, a
+          renamed entity, a cross-reference range that includes a repealed
+          section
 
         USE CONTEXT: If sibling sections or ancestor summaries mention the same entity
         or standard, check whether it appears to still be active in the broader regulatory
