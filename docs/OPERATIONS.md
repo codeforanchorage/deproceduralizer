@@ -68,7 +68,7 @@ For Alaska Statutes (run after the AK regulations scrape so links can be made):
 ```bash
 python backend/scripts/ak_statutes.py --snapshot /path/to/law.sqlite   # snapshot → JSON → DB → links
 python backend/scripts/ak_statutes.py --parse-only                     # snapshot → data/ak_statutes_complete.json only
-python backend/scripts/ak_statutes.py --links-only                     # redo regulation → statute links
+python backend/scripts/ak_statutes.py --links-only                     # redo regulation → statute links (also removes unreviewed links whose citation is no longer in the text)
 python backend/scripts/ak_statutes.py --find 47.25.975                 # look up one statute in the JSON
 ```
 

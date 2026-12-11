@@ -528,7 +528,7 @@ def match_citation(citation: Dict, statute_lookup: Dict[str, int], chapter_looku
 
 def create_regulation_statute_links() -> Dict[str, int]:
     """Step 6: scan Alaska regulation sections for AS citations and upsert links."""
-    stats = {'matched': 0, 'unmatched': 0, 'obsolete': 0, 'enabling_authority': 0}
+    stats = {'matched': 0, 'unmatched': 0, 'obsolete': 0, 'enabling_authority': 0, 'removed': 0}
     print("\nCreating regulation-statute links...")
 
     conn = get_db_connection()
@@ -593,11 +593,29 @@ def create_regulation_statute_links() -> Dict[str, int]:
                 done = min(i + BATCH_SIZE, len(rows))
                 if done % 10000 < BATCH_SIZE or done == len(rows):
                     _progress(done, len(rows), start_time, "Upserted")
+
+            # A link whose citation is no longer in the section's text is left over
+            # from an earlier copy of that text. Reviewed links are kept.
+            current = {(row[0], row[2]) for row in rows}
+            cur.execute("""
+                SELECT l.id, l.regulation_id, l.citation
+                FROM regulation_statute_links l
+                JOIN regulatory_documents d ON d.id = l.regulation_id
+                WHERE d.jurisdiction = 'AK' AND d.hierarchy_level = 'section'
+                  AND d.content IS NOT NULL AND l.reviewed_at IS NULL
+            """)
+            stale = [link_id for link_id, reg_id, citation in cur.fetchall()
+                     if (reg_id, citation) not in current]
+            if stale:
+                cur.execute("DELETE FROM regulation_statute_links WHERE id = ANY(%s)", (stale,))
+                conn.commit()
+            stats['removed'] = len(stale)
     finally:
         conn.close()
 
     print(f"  Links: {stats['matched']:,} matched, {stats['obsolete']:,} obsolete, "
-          f"{stats['unmatched']:,} unmatched ({stats['enabling_authority']:,} enabling authority)")
+          f"{stats['unmatched']:,} unmatched ({stats['enabling_authority']:,} enabling authority); "
+          f"{stats['removed']:,} stale links removed")
     return stats
 
 
