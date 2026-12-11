@@ -3,6 +3,7 @@ export { useLocalStorageName } from './useLocalStorageName';
 export { useReviewerName } from './useReviewerName';
 export { useDeveloperName } from './useDeveloperName';
 export { useJurisdictionFromPath, getJurisdictionFromPathname } from './useStateFromPath';
+export { useSavedJurisdiction } from './useSavedJurisdiction';
 export { useDeepLink, parseDeepLinkHash } from './useDeepLink';
 export type { DeepLinkTarget } from './useDeepLink';
 export { useReviewForm } from './useReviewForm';
