@@ -69,6 +69,9 @@ cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --execute --lim
 # Include reserved/definitions/scope sections (excluded by default)
 cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --title 18 --include-all-types
 
+# Skip the topic classification batch that otherwise follows (its topic list is New York's)
+cd backend && python3 -m scripts.barrier_pipeline.cli --state ak --title 7 --execute --skip-topics
+
 # Re-analyze sections that already have results
 cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --title 18 --execute --force
 

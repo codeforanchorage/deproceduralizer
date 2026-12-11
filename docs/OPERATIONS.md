@@ -735,6 +735,7 @@ cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --document-id 8
 - `--execute` — Actually run (default is dry-run)
 - `--include-all-types` — Include reserved, definitions, scope sections (excluded by default)
 - `--force` — Re-analyze sections that already have Barrier analyses
+- `--skip-topics` — Do not submit the topic classification batch afterwards (the topic list in `prompts/topic_classification.yaml` names New York agencies, so skip it for other states)
 - `--realtime` — Use realtime API instead of batch (faster but 2x cost)
 - `--no-cache` — Disable LLM API response cache
 - `--document-id ID [ID ...]` — Target specific document ID(s) (auto-disables exclude_analyzed)

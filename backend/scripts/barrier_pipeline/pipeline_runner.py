@@ -38,6 +38,7 @@ def run_pipeline(
     agency: str | None = None,
     doc_type: str | None = None,
     retry_verbatim: bool = False,
+    skip_topics: bool = False,
 ) -> dict:
     """Run the Barrier single-pass enriched pipeline.
 
@@ -54,6 +55,7 @@ def run_pipeline(
         source_type: "regulation" or "guidance"
         agency: Agency filter (guidance only, e.g., 'OCFS')
         doc_type: Document type filter (guidance only, e.g., 'ADM')
+        skip_topics: Do not submit the topic classification batch afterwards
 
     Returns:
         Summary dict with counts
@@ -171,8 +173,11 @@ def run_pipeline(
         print(f"Saved {saved} results ({completed} completed, {errors} errors)")
 
         # Submit topic classification batch (non-blocking — poll separately)
-        print("\n=== Topic classification (multi-label) ===")
-        run_topic_classification(submit_only=True)
+        if skip_topics:
+            print("\nSkipping topic classification (--skip-topics)")
+        else:
+            print("\n=== Topic classification (multi-label) ===")
+            run_topic_classification(submit_only=True)
 
     if cache.enabled:
         print(f"\n{cache.summary()}")

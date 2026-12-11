@@ -84,6 +84,11 @@ def build_parser() -> argparse.ArgumentParser:
         '--retry-verbatim', action='store_true',
         help="Run a retry batch for non-verbatim text_examples (costs money)",
     )
+    parser.add_argument(
+        '--skip-topics', action='store_true',
+        help="Do not submit the topic classification batch after the analysis "
+             "(the topic list is written for New York agencies)",
+    )
 
     # Guidance document support
     parser.add_argument(
@@ -148,6 +153,7 @@ def main():
         document_ids=args.document_id,
         no_cache=args.no_cache,
         retry_verbatim=args.retry_verbatim,
+        skip_topics=args.skip_topics,
         source_type=args.source,
         agency=args.agency,
         doc_type=args.doc_type,

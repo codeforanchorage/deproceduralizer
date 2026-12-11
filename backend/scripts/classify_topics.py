@@ -54,20 +54,13 @@ SYSTEM_PROMPT = _PROMPTS["classify"]["system"].strip()
 TEMPLATE = _PROMPTS["classify"]["template"].strip()
 
 # Extract valid topic labels from the YAML prompt (single source of truth)
-VALID_TOPICS = set(re.findall(r'^\s+-\s+(\w+):', SYSTEM_PROMPT, re.MULTILINE))
+VALID_TOPICS = set(re.findall(r'^[ \t]*-\s+(\w+):', SYSTEM_PROMPT, re.MULTILINE))
 
 
 class TopicLabels(BaseModel):
     topics: list[str] = Field(
         description="2-6 topic labels from the taxonomy"
     )
-
-
-SUBMIT_TOOL = {
-    "name": "submit_topics",
-    "description": "Submit topic labels for this finding",
-    "input_schema": TopicLabels.model_json_schema(),
-}
 
 
 def get_findings_to_classify(conn, limit: int = 0, force: bool = False) -> list[dict]:
@@ -130,8 +123,9 @@ def build_batch_requests(findings: list[dict]) -> tuple[list[dict], dict]:
             prompt=user_msg,
             system=SYSTEM_PROMPT,
             model="claude-haiku-4-5-20251001",
-            max_tokens=256,
-            tools=[SUBMIT_TOOL],
+            # response_format forces the tool call. Without it the model often
+            # answered in prose, and a low token cap cut many replies off.
+            response_format=TopicLabels,
         )
         requests.append(req)
 
@@ -157,7 +151,7 @@ def import_results(conn, manager: BatchManager, batch_id: str, id_map: dict):
             # Extract tool_use block
             topics = None
             for block in result.result.message.content:
-                if getattr(block, "type", None) == "tool_use" and getattr(block, "name", "") == "submit_topics":
+                if getattr(block, "type", None) == "tool_use" and isinstance(block.input, dict) and "topics" in block.input:
                     raw_topics = block.input.get("topics", [])
                     # Validate: only keep known topics
                     topics = [t for t in raw_topics if t in VALID_TOPICS]
