@@ -1,7 +1,5 @@
 import { ImageResponse } from 'next/og';
 
-export const runtime = 'edge';
-
 export const alt = 'Deproceduralizer - Regulatory Analysis Tool';
 export const size = {
   width: 1200,
