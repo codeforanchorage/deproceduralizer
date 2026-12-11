@@ -3,6 +3,7 @@ import { BaseRepository } from './base.repository';
 import { crossReferences, CrossReference, RefType } from '../schema/cross-references';
 import { regulatoryDocuments } from '../schema/regulatory-documents';
 import { guidanceDocuments } from '../schema/guidance-documents';
+import { statutes } from '../schema/statutes';
 import { JurisdictionCode, VALID_JURISDICTIONS, normalizeJurisdiction } from '../schema/constants';
 
 /**
@@ -16,6 +17,12 @@ export interface CrossReferenceWithTarget extends CrossReference {
     citation: string | null;
     hierarchyLevel: string | null;
     summary: string | null;
+  } | null;
+  /** The cited statute, for statute refs (matched by citation; statutes have their own table) */
+  targetStatute: {
+    id: number;
+    title: string | null;
+    citation: string | null;
   } | null;
 }
 
@@ -42,6 +49,8 @@ export interface HighlightRef {
   endOffset: number | null;
   targetDocumentId: number | null;
   targetGuidanceId: number | null;
+  /** Set for statute refs whose statute we hold (matched by citation) */
+  targetStatuteId?: number | null;
   refType: string;
   targetTitle: string | null;
   targetCitation: string | null;
@@ -140,6 +149,16 @@ export interface GuidanceReferenceEdge {
   targetEntityType: 'guidance' | 'regulation';
   refCount: number;
 }
+
+/**
+ * Join condition from a statute ref to the statute it cites. Alaska refs are
+ * normalized as "AS 47.25.975" and statutes.citation holds "47.25.975".
+ */
+const citedStatute = and(
+  eq(crossReferences.refType, 'ak_statute'),
+  eq(statutes.jurisdiction, crossReferences.jurisdiction),
+  sql`${statutes.citation} = substr(${crossReferences.normalizedCitation}, 4)`
+);
 
 export interface CrossRefPaginationOptions {
   jurisdiction: JurisdictionCode;
@@ -363,9 +382,15 @@ export class CrossReferencesRepository extends BaseRepository {
           hierarchyLevel: targetDoc.hierarchyLevel,
           summary: targetDoc.summary,
         },
+        targetStatute: {
+          id: statutes.id,
+          title: statutes.title,
+          citation: statutes.citation,
+        },
       })
       .from(crossReferences)
       .leftJoin(targetDoc, eq(crossReferences.targetDocumentId, targetDoc.id))
+      .leftJoin(statutes, citedStatute)
       .where(eq(crossReferences.sourceDocumentId, documentId))
       .orderBy(asc(crossReferences.startOffset));
 
@@ -429,13 +454,15 @@ export class CrossReferencesRepository extends BaseRepository {
         endOffset: crossReferences.endOffset,
         targetDocumentId: crossReferences.targetDocumentId,
         targetGuidanceId: crossReferences.targetGuidanceId,
+        targetStatuteId: statutes.id,
         refType: crossReferences.refType,
-        targetTitle: targetDoc.shortTitle,
-        targetCitation: targetDoc.citation,
+        targetTitle: sql<string | null>`coalesce(${targetDoc.shortTitle}, ${statutes.title})`,
+        targetCitation: sql<string | null>`coalesce(${targetDoc.citation}, case when ${statutes.id} is not null then ${crossReferences.normalizedCitation} end)`,
         isResolved: crossReferences.isResolved,
       })
       .from(crossReferences)
       .leftJoin(targetDoc, eq(crossReferences.targetDocumentId, targetDoc.id))
+      .leftJoin(statutes, citedStatute)
       .where(eq(crossReferences.sourceDocumentId, documentId))
       .orderBy(asc(crossReferences.startOffset));
 

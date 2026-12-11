@@ -6,13 +6,16 @@ import type { CrossRefMatch } from '@/hooks/useCrossRefHighlighting';
  */
 export function getCrossRefTargetUrl(
   state: string,
-  crossRef: Pick<CrossRefMatch, 'targetDocumentId' | 'targetGuidanceId'>
+  crossRef: Pick<CrossRefMatch, 'targetDocumentId' | 'targetGuidanceId'> & { targetStatuteId?: number | null }
 ): string | null {
   if (crossRef.targetGuidanceId) {
     return `/${state}/guidance/${crossRef.targetGuidanceId}`;
   }
   if (crossRef.targetDocumentId) {
     return `/${state}/regulations/${crossRef.targetDocumentId}`;
+  }
+  if (crossRef.targetStatuteId) {
+    return `/${state}/statutes/${crossRef.targetStatuteId}`;
   }
   return null;
 }
@@ -21,9 +24,9 @@ export function getCrossRefTargetUrl(
  * Get the link text for a cross-reference based on its target type.
  */
 export function getCrossRefLinkText(
-  crossRef: Pick<CrossRefMatch, 'targetGuidanceId'>
+  crossRef: Pick<CrossRefMatch, 'targetGuidanceId'> & { targetStatuteId?: number | null }
 ): string {
-  return crossRef.targetGuidanceId
-    ? 'View referenced guidance'
-    : 'View referenced document';
+  if (crossRef.targetGuidanceId) return 'View referenced guidance';
+  if (crossRef.targetStatuteId) return 'View referenced statute';
+  return 'View referenced document';
 }

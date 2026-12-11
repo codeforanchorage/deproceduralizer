@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import type { CrossReferenceWithTarget, CrossReferenceWithSource } from '@deproceduralizer/database';
 import { DEFAULT_JURISDICTION } from '@/types/state';
+import { getCrossRefTargetUrl } from '@/lib/cross-ref-url';
 
 const XrefIcon = getEntityIcon('cross_reference');
 
@@ -17,6 +18,7 @@ const REF_TYPE_LABELS: Record<string, { label: string; variant: 'default' | 'inf
   aac: { label: 'AAC', variant: 'info' },
   ny_short_form: { label: 'Short-form', variant: 'default' },
   same_section: { label: 'Internal', variant: 'default' },
+  ak_statute: { label: 'Statute', variant: 'info' },
 };
 
 interface CrossReferenceCardProps {
@@ -39,9 +41,17 @@ export function CrossReferenceCard({
   const refTypeInfo = REF_TYPE_LABELS[crossRef.refType] || { label: crossRef.refType, variant: 'default' as const };
 
   // Build target link if resolved
-  const targetLink = crossRef.targetDocumentId
-    ? `/${state}/regulations/${crossRef.targetDocumentId}`
-    : null;
+  const targetLink = getCrossRefTargetUrl(state, {
+    targetDocumentId: crossRef.targetDocumentId,
+    targetGuidanceId: null,
+    targetStatuteId: crossRef.targetStatute?.id,
+  });
+  // A resolved ref points at a regulation or, for statute refs, a statute
+  const target = crossRef.targetDocument?.id
+    ? crossRef.targetDocument
+    : crossRef.targetStatute?.id
+      ? { ...crossRef.targetStatute, shortTitle: null }
+      : null;
 
   // Truncate context if too long
   const contextBefore = crossRef.contextBefore
@@ -78,7 +88,7 @@ export function CrossReferenceCard({
           </div>
 
           {/* Target document info */}
-          {crossRef.targetDocument && targetLink && (
+          {target && targetLink && (
             <div className="mt-3 pt-3 border-t border-[var(--color-neutral-100)]">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-[var(--color-text-muted)]">Links to:</span>
@@ -86,13 +96,13 @@ export function CrossReferenceCard({
                   href={targetLink}
                   className="text-sm text-[var(--color-link)] hover:text-[var(--color-link-hover)] hover:underline inline-flex items-center gap-1"
                 >
-                  {crossRef.targetDocument.citation || crossRef.targetDocument.shortTitle || 'View section'}
+                  {target.citation || target.shortTitle || 'View section'}
                   <ExternalLink className="w-3 h-3" />
                 </Link>
               </div>
-              {crossRef.targetDocument.title && !compact && (
-                <p className="text-xs text-[var(--color-text-muted)] mt-1 truncate" title={crossRef.targetDocument.title}>
-                  {crossRef.targetDocument.title}
+              {target.title && !compact && (
+                <p className="text-xs text-[var(--color-text-muted)] mt-1 truncate" title={target.title}>
+                  {target.title}
                 </p>
               )}
             </div>

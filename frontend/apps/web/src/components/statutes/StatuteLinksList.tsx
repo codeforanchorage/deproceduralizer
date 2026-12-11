@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatContextSnippet } from '@/lib/context-snippet';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EntityTypeIndicator } from '@/components/ui/EntityTypeIndicator';
@@ -123,7 +124,7 @@ export function StatuteLinksList({
                     )}
                     {link.context && (
                       <p className="text-[var(--color-text-secondary)] text-xs mt-1 italic">
-                        {link.context}
+                        {formatContextSnippet(link.context)}
                       </p>
                     )}
                   </div>

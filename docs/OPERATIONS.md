@@ -370,7 +370,7 @@ python3 -m cross_references.run_extraction --state AK --output db    # AAC → A
 
 - Extracts internal citations between regulatory documents (e.g., "18 NYCRR 505.14", "section 624.8 of this Part")
 - Regex-based detection → resolution to target document IDs
-- Reference types: NYCRR, NJAC, AAC, NY short-form, same-section, Alaska Statutes (`AS 47.25.975`, recorded in `cross_references` unresolved; `ak_statutes.py` links them in `regulation_statute_links`)
+- Reference types: NYCRR, NJAC, AAC, NY short-form, same-section, Alaska Statutes (`AS 47.25.975`: resolved when the statute is in the `statutes` table, so load statutes first; they have no `target_document_id`, and the frontend links them to the statute page by citation. `ak_statutes.py` also links them in `regulation_statute_links`)
 - NYC mode: scans RCNY text for NYCRR citations, resolves against NY regulation documents
 - Use `--limit 50` to test on a subset, `--dry-run` to preview without writing
 - Use `--output json` to save results to file instead of DB, `--output console` for quick summary

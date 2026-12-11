@@ -246,7 +246,8 @@ export class FinesRepository extends BaseRepository {
     const [stats] = await this.db
       .select({
         total: sql<number>`count(*)::int`,
-        uniqueAgencies: sql<number>`count(distinct ${finesFeesPenalties.agencyId})::int`,
+        // Rows not yet tied to an agencies row (agency_id null) count by the extracted name
+        uniqueAgencies: sql<number>`count(distinct coalesce(${finesFeesPenalties.agencyId}::text, ${finesFeesPenalties.responsibleAgency}))::int`,
         uniqueDocs: sql<number>`(count(distinct ${finesFeesPenalties.documentId}) + count(distinct ${finesFeesPenalties.guidanceDocumentId}))::int`,
       })
       .from(finesFeesPenalties)
@@ -276,13 +277,13 @@ export class FinesRepository extends BaseRepository {
 
     const byLevel = await this.db
       .select({
-        level: sql<string>`COALESCE(${agencies.level}, 'unknown')`,
+        level: sql<string>`COALESCE(${agencies.level}, ${finesFeesPenalties.jurisdictionLevel}, 'unknown')`,
         count: sql<number>`count(*)::int`,
       })
       .from(finesFeesPenalties)
       .leftJoin(agencies, eq(finesFeesPenalties.agencyId, agencies.id))
       .where(baseCondition)
-      .groupBy(sql`COALESCE(${agencies.level}, 'unknown')`)
+      .groupBy(sql`COALESCE(${agencies.level}, ${finesFeesPenalties.jurisdictionLevel}, 'unknown')`)
       .orderBy(desc(sql`count(*)`));
 
     const byWhoPays = await this.db
@@ -509,7 +510,7 @@ export class FinesRepository extends BaseRepository {
         conditions.push(eq(finesFeesPenalties.responsibleAgency, filters.agency));
       }
       if (filters.agencyLevels?.length) {
-        conditions.push(inArray(agencies.level, filters.agencyLevels));
+        conditions.push(inArray(sql`COALESCE(${agencies.level}, ${finesFeesPenalties.jurisdictionLevel})`, filters.agencyLevels));
       }
       if (filters.search) {
         const searchTerm = `%${filters.search}%`;

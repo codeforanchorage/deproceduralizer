@@ -3,6 +3,7 @@ import { getGuidanceAgencies, getGuidanceDocTypes } from '@/lib/actions/guidance
 import { GuidanceClient } from '@/components/guidance/GuidanceClient';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Container } from '@/components/layout/Container';
+import { Alert } from '@/components/ui';
 import { JURISDICTION_CONFIG, isValidJurisdiction } from '@/types/state';
 
 interface GuidancePageProps {
@@ -26,7 +27,12 @@ export default async function GuidancePage({ params }: GuidancePageProps) {
         title={`${stateConfig.name} Guidance Documents`}
         description="Sub-regulatory policy directives, advisories, and informational letters from state agencies"
       />
-      <Container size="2xl" className="py-6">
+      <Container size="2xl" className="py-6 space-y-4">
+        {agenciesResult.success && agenciesResult.data.length === 0 && (
+          <Alert variant="info">
+            No guidance documents have been loaded for {stateConfig.name} yet, so this page is empty.
+          </Alert>
+        )}
         <GuidanceClient
           jurisdiction={state}
           agencies={agenciesResult.success ? agenciesResult.data : []}

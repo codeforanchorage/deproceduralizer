@@ -57,6 +57,10 @@ class ReferenceResolver:
         self.nycrr_cache: Dict[str, ResolvedTarget] = {}
         self.njac_cache: Dict[str, ResolvedTarget] = {}
         self.aac_cache: Dict[str, ResolvedTarget] = {}
+        # Alaska Statutes we hold, as "AS 47.25.975" / "AS 47.25". Statutes live
+        # in their own table, so a statute ref has no target_document_id; it is
+        # resolved when the statute exists and the frontend links it by citation.
+        self.ak_statute_citations: set[str] = set()
 
         self._build_caches()
 
@@ -186,6 +190,12 @@ class ReferenceResolver:
                 self.aac_cache[f"{aac_title} AAC {aac_chapter.lstrip('0') or '0'}"] = target
 
         print(f"  AAC cache: {len(self.aac_cache)} entries")
+
+        cursor = self.conn.execute(
+            "SELECT citation FROM statutes WHERE jurisdiction = 'AK'"
+        )
+        self.ak_statute_citations = {f"AS {row[0]}" for row in cursor}
+        print(f"  AK statutes: {len(self.ak_statute_citations)} citations")
         print()
 
     def resolve(
@@ -211,6 +221,11 @@ class ReferenceResolver:
             target = self._resolve_njac(ref.normalized_citation)
         elif ref.ref_type == RefType.AAC:
             target = self._resolve_aac(ref.normalized_citation)
+        elif ref.ref_type == RefType.AK_STATUTE:
+            if ref.normalized_citation in self.ak_statute_citations:
+                ref.is_resolved = True
+                return True
+            return False
         elif ref.ref_type == RefType.NY_SHORT_FORM:
             target = self._resolve_ny_short_form(ref, source_context)
         elif ref.ref_type == RefType.SAME_SECTION:

@@ -42,7 +42,7 @@ export default async function Home({ params, searchParams }: PageProps) {
   const page = Math.max(1, parseInt(queryParams.page || '1', 10));
   const search = queryParams.search || '';
   const sortBy = (queryParams.sortBy || 'title') as PaginationOptions['sortBy'];
-  const sortOrder = (queryParams.sortOrder || 'desc') as PaginationOptions['sortOrder'];
+  const sortOrder = (queryParams.sortOrder || 'asc') as PaginationOptions['sortOrder'];
 
   // Parse filters from URL params
   const filters: FilterOptions = {};

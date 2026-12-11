@@ -149,7 +149,7 @@ def write_to_database(
                 UPDATE cross_references
                 SET target_jurisdiction = source_jurisdiction
                 WHERE source_document_id = ANY(%s)
-                  AND ref_type = 'same_section'
+                  AND ref_type IN ('same_section', 'ak_statute')
                   AND is_resolved = TRUE
                   AND target_document_id IS NULL
                 """,
@@ -209,6 +209,9 @@ def _get_resolution_notes(ref: Any) -> str:
 
     if ref_type in ('nycrr', 'njac', 'aac'):
         return f"Target section not found in database: {ref.normalized_citation}"
+
+    if ref_type == 'ak_statute':
+        return f"Statute not found in database: {ref.normalized_citation}"
 
     if ref_type == 'ny_short_form':
         scope = ref.components.get('scope', 'unknown')

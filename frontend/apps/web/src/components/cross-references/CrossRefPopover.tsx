@@ -112,7 +112,7 @@ export function CrossRefPopover({
       </div>
 
       {/* Target document info */}
-      {crossRef.isResolved && (crossRef.targetDocumentId || crossRef.targetGuidanceId) ? (
+      {crossRef.isResolved && (crossRef.targetDocumentId || crossRef.targetGuidanceId || crossRef.targetStatuteId) ? (
         <div className="space-y-2">
           {/* Target title */}
           <div className="flex items-start gap-2">

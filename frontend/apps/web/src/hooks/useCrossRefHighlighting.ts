@@ -20,6 +20,8 @@ export interface CrossRefMatch {
   targetDocumentId: number | null;
   /** ID of the target guidance document (null if target is a regulation) */
   targetGuidanceId: number | null;
+  /** ID of the cited statute (statute refs only) */
+  targetStatuteId: number | null;
   /** Reference type (e.g., 'nycrr', 'guidance') */
   refType: string;
   /** Title of the target document */
@@ -48,6 +50,7 @@ export function transformHighlightRefs(crossRefs: HighlightRef[] | undefined): C
       endOffset: ref.endOffset,
       targetDocumentId: ref.targetDocumentId,
       targetGuidanceId: ref.targetGuidanceId ?? null,
+      targetStatuteId: ref.targetStatuteId ?? null,
       refType: ref.refType ?? 'nycrr',
       targetTitle: ref.targetTitle,
       targetCitation: ref.targetCitation,

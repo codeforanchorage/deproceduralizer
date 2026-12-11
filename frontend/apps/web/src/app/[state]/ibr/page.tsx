@@ -3,6 +3,7 @@ import { getIbrOverviewStats, getIbrSourceOrganizations, getIbrTopStandards } fr
 import { IbrClient } from '@/components/ibr/IbrClient';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Container } from '@/components/layout/Container';
+import { Alert } from '@/components/ui';
 import { JURISDICTION_CONFIG, isValidJurisdiction } from '@/types/state';
 
 interface IbrPageProps {
@@ -40,7 +41,12 @@ export default async function IbrPage({ params }: IbrPageProps) {
         title={`${stateConfig.name} Standards (IBR)`}
         description="External standards incorporated by reference into state regulations"
       />
-      <Container size="2xl" className="py-6">
+      <Container size="2xl" className="py-6 space-y-4">
+        {stats?.total === 0 && (
+          <Alert variant="info">
+            Incorporated standards have not been extracted for {stateConfig.name} yet, so this page is empty.
+          </Alert>
+        )}
         <IbrClient
           jurisdiction={stateCode}
           stats={stats}

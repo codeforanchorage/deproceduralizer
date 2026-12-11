@@ -54,3 +54,12 @@ describe('getCrossRefLinkText', () => {
     expect(text).toBe('View referenced document');
   });
 });
+
+describe('statute references', () => {
+  it('links a statute ref to the statute page', () => {
+    expect(
+      getCrossRefTargetUrl('ak', { targetDocumentId: null, targetGuidanceId: null, targetStatuteId: 7 })
+    ).toBe('/ak/statutes/7');
+    expect(getCrossRefLinkText({ targetGuidanceId: null, targetStatuteId: 7 })).toBe('View referenced statute');
+  });
+});

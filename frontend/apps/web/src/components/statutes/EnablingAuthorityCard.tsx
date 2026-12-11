@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Scale } from 'lucide-react';
 import type { RegulationStatuteLinkWithStatute } from '@deproceduralizer/database';
+import { formatAuthorityContext } from '@/lib/context-snippet';
 
 interface EnablingAuthorityCardProps {
   /** Enabling authority statute links */
@@ -47,7 +48,7 @@ export function EnablingAuthorityCard({ links, state }: EnablingAuthorityCardPro
             )}
             {link.context && (
               <p className="text-[var(--color-text-secondary)] text-xs mt-1 italic">
-                {link.context}
+                {formatAuthorityContext(link.context)}
               </p>
             )}
           </div>

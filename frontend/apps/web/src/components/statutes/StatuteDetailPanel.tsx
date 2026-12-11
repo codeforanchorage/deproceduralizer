@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatContextSnippet } from '@/lib/context-snippet';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { StatuteWithLinks, StatuteAncestor } from '@deproceduralizer/database';
@@ -220,7 +221,7 @@ export function StatuteDetailPanel({
                           )}
                           {link.context && (
                             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5 italic">
-                              {link.context}
+                              {formatContextSnippet(link.context)}
                             </p>
                           )}
                         </div>

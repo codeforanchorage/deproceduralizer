@@ -215,7 +215,7 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
   async getAllWithAnalysisPaginated(
     options: PaginationOptions
   ): Promise<PaginatedResult<RegulationWithAnalysis>> {
-    const { jurisdiction, page, pageSize, search, sortBy = 'title', sortOrder = 'desc' } = options;
+    const { jurisdiction, page, pageSize, search, sortBy = 'title', sortOrder = 'asc' } = options;
     const offset = (page - 1) * pageSize;
 
     // Build conditions array
@@ -242,7 +242,19 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
       summary: regulatoryDocuments.summary,
     }[sortBy];
 
-    const primarySort = sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn);
+    const direction = sortOrder === 'asc' ? asc : desc;
+    // Titles sort as a reader expects: the code's titles first, then by the text
+    // before the first number and by that number as a number, so "Title 9" comes
+    // before "Title 10" and "7 AAC 50.100" before "12 AAC 02.010".
+    const sortTerms =
+      sortBy === 'title'
+        ? [
+            asc(sql`(${regulatoryDocuments.hierarchyLevel} IS DISTINCT FROM 'title')`),
+            direction(sql`substring(${regulatoryDocuments.title} from '^[^0-9]*')`),
+            direction(sql`substring(${regulatoryDocuments.title} from '[0-9]+')::numeric`),
+            direction(regulatoryDocuments.title),
+          ]
+        : [direction(sortColumn)];
     const secondarySort = asc(regulatoryDocuments.id); // Tiebreaker for consistent ordering
 
     // Get total count for pagination
@@ -358,7 +370,7 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         hasIbr: regulatoryDocuments.hasIbr,
       })
       .from(regulatoryDocuments)
-      .orderBy(primarySort, secondarySort)
+      .orderBy(...sortTerms, secondarySort)
       .limit(pageSize)
       .offset(offset);
 
