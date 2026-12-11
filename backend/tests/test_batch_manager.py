@@ -183,6 +183,31 @@ class TestBatchManagerSubmitSavesRequests:
         mapping = json.loads(mapping_file.read_text())
         assert "msgbatch_mapped" in mapping
 
+    def test_same_second_submissions_get_separate_folders(self, tmp_path):
+        """Two batches submitted in the same second must not share a folder."""
+        from lib.batch import BatchManager
+
+        mock_client = Mock()
+        first, second = Mock(), Mock()
+        first.id, second.id = "msgbatch_first", "msgbatch_second"
+        mock_client.beta.messages.batches.create.side_effect = [first, second]
+
+        manager = BatchManager(batches_dir=tmp_path, client=mock_client)
+        # The folder name the first batch will take is already present, as it
+        # is when two submissions land in the same second.
+        taken = manager._create_unique_batch_dir("sections_20260101_000000")
+        other = manager._create_unique_batch_dir("sections_20260101_000000")
+        assert taken != other
+        assert other.name == "sections_20260101_000000_2"
+
+        manager.submit_batch([{"custom_id": "a"}], batch_name="same")
+        manager.submit_batch([{"custom_id": "b"}], batch_name="same")
+
+        mapping = json.loads((tmp_path / "batch_mapping.json").read_text())
+        assert mapping["msgbatch_first"] != mapping["msgbatch_second"]
+        assert manager.load_requests("msgbatch_first") == {"a": {"custom_id": "a"}}
+        assert manager.load_requests("msgbatch_second") == {"b": {"custom_id": "b"}}
+
     def test_submit_then_load_round_trip(self, tmp_path):
         """Verify submitted requests can be loaded back."""
         from lib.batch import BatchManager

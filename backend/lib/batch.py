@@ -168,6 +168,25 @@ class BatchManager:
         if batches_dir:
             batches_dir.mkdir(parents=True, exist_ok=True)
 
+    def _create_unique_batch_dir(self, dir_name: str) -> Path:
+        """Create a new folder for a batch and return it.
+
+        Folder names end in a timestamp with one-second resolution. Two
+        batches submitted in the same second used to share a folder, and the
+        second one overwrote the first one's batch_info.json and requests.json.
+        A name that is taken gets a numeric suffix instead.
+        """
+        self.batches_dir.mkdir(parents=True, exist_ok=True)
+        candidate = self.batches_dir / dir_name
+        suffix = 2
+        while True:
+            try:
+                candidate.mkdir()
+                return candidate
+            except FileExistsError:
+                candidate = self.batches_dir / f"{dir_name}_{suffix}"
+                suffix += 1
+
     def submit_batch(
         self,
         requests: list,
@@ -208,8 +227,7 @@ class BatchManager:
         if self.batches_dir:
             timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
             dir_name = f"{batch_name}_{timestamp}" if batch_name else f"batch_{timestamp}"
-            batch_dir = self.batches_dir / dir_name
-            batch_dir.mkdir(parents=True, exist_ok=True)
+            batch_dir = self._create_unique_batch_dir(dir_name)
 
             batch_info = {
                 'batch_api_id': batch_id,

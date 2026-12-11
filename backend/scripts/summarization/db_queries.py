@@ -7,19 +7,31 @@ includes utility queries for listing titles, counting documents per
 hierarchy level, and determining the bottom-up phase ordering.
 """
 
-from typing import Optional
+from contextlib import contextmanager
+from typing import Iterator, Optional
 
 import psycopg
 
 from lib.db import get_db_connection
 
 
-def get_connection() -> psycopg.Connection:
-    """Get database connection via shared pool (includes statement timeout)."""
+@contextmanager
+def get_connection() -> Iterator[psycopg.Connection]:
+    """Yield a database connection from the shared pool and give it back.
+
+    Commits on success and rolls back on error. ``with conn:`` alone does not
+    return a pooled connection (psycopg only closes connections that do not
+    belong to a pool), so the pool ran dry after ten queries and every later
+    query waited 30 seconds before falling back to a direct connection.
+    """
     conn = get_db_connection()
     if conn is None:
         raise psycopg.OperationalError("Failed to establish database connection")
-    return conn
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def _get_title_column(jurisdiction: str) -> str:
