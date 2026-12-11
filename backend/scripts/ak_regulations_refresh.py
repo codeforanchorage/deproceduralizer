@@ -24,6 +24,7 @@ Usage:
     python ak_regulations_refresh.py --execute --reset-analysis
     python ak_regulations_refresh.py --snapshot path/to/law.sqlite
     python ak_regulations_refresh.py --citation "7 AAC 50.825" "12 AAC 52.430" --execute
+    python ak_regulations_refresh.py --citation-file citations.txt --execute
 
     python ak_regulations_refresh.py --add-missing         # dry run: list sections to add
     python ak_regulations_refresh.py --add-missing --execute
@@ -374,6 +375,8 @@ def main():
     parser.add_argument('--citation', nargs='+', metavar='CITATION',
                         help='Refresh only these sections (e.g. "7 AAC 50.825"), even when the snapshot '
                              'is not at a newer Register. For sections whose Cornell text is known to be wrong')
+    parser.add_argument('--citation-file', type=str, metavar='PATH',
+                        help='Like --citation, reading one citation per line from a file')
     parser.add_argument('--add-missing', action='store_true',
                         help='Add sections in force at akleg.gov that the database lacks, instead of refreshing')
     args = parser.parse_args()
@@ -409,7 +412,11 @@ def main():
         print("      pipeline (ask before running it).")
         return
 
-    stale, skipped = find_stale_sections(snapshot, args.citation)
+    named = list(args.citation or [])
+    if args.citation_file:
+        named += [line.strip() for line in Path(args.citation_file).read_text(encoding='utf-8').splitlines()
+                  if line.strip()]
+    stale, skipped = find_stale_sections(snapshot, named or None)
     print(f"\nStale sections to refresh: {len(stale)}")
     for reason, count in sorted(skipped.items(), key=lambda item: -item[1]):
         print(f"  left alone ({reason}): {count}")
