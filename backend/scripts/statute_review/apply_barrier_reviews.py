@@ -38,6 +38,9 @@ VERDICTS = ('upheld', 'overstated', 'not_supported')
 STATUTE_MANDATES = ('required', 'authorized', 'silent', 'not_applicable', 'not_checked')
 ORIGINAL_SEVERITY_TAG_PREFIX = 'original_severity:'
 NOTE_HEADING = 'Statute review (AI agent with statute text, not a human review)'
+# check_dead_references.py marks its results with this reviewer: no agent read anything.
+SNAPSHOT_CHECK_REVIEWER = 'snapshot_check'
+SNAPSHOT_CHECK_HEADING = 'Statute review (automatic lookup in the akleg.gov snapshot, not a human review)'
 # severity is NOT NULL with a 1-10 check, so an unsupported finding is stored at the floor.
 UNSUPPORTED_SEVERITY = 1
 
@@ -77,12 +80,13 @@ def normalize(result: dict, original_severity: int) -> Optional[dict]:
         'factual_errors': [e for e in result.get('factual_errors') or [] if isinstance(e, str)],
         'text_differs_from_official': result.get('text_differs_from_official') is True,
         'evidence_gap': result.get('evidence_gap') if isinstance(result.get('evidence_gap'), str) else None,
+        'snapshot_check': result.get('reviewer') == SNAPSHOT_CHECK_REVIEWER,
     }
 
 
 def build_note(review: dict, original_severity: int, review_date: date) -> str:
     lines = [
-        f"{NOTE_HEADING}, {review_date.isoformat()}: {review['verdict'].replace('_', ' ')}. "
+        f"{SNAPSHOT_CHECK_HEADING if review.get('snapshot_check') else NOTE_HEADING}, {review_date.isoformat()}: {review['verdict'].replace('_', ' ')}. "
         f"Severity {original_severity} -> {review['final_severity']}.",
         review['reasoning'],
     ]

@@ -61,3 +61,9 @@ class TestBuildNote:
     def test_note_flags_a_copy_that_differs_from_the_official_text(self):
         review = normalize(result(verdict='not_supported', text_differs_from_official=True), 7)
         assert 'differs from the akleg.gov text' in build_note(review, 7, date(2026, 12, 11))
+
+    def test_note_says_when_no_agent_read_anything(self):
+        review = normalize(result(verdict='not_supported', reviewer='snapshot_check'), 3)
+        note = build_note(review, 3, date(2026, 12, 11))
+        assert 'automatic lookup' in note
+        assert 'AI agent' not in note

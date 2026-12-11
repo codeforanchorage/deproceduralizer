@@ -132,3 +132,36 @@ class TestAddMissing:
         from scripts.ak_regulations_refresh import AKLEG_SECTION_URL
         assert (AKLEG_SECTION_URL.format(title='20', chapter='25', number='1000')
                 == 'https://www.akleg.gov/basis/aac.asp#20.25.1000')
+
+
+class TestCorrectedAuthority:
+    STATUS = {'AS 03.05.010': 'active', 'AS 03.05.076': 'active', 'AS 08.18.020': 'repealed',
+              'AS 44.33.020': 'active', 'AS 36.30.015': 'active', 'AS 18.56.088': 'active',
+              'AS 38.05.058': 'repealed'}
+
+    def test_nonexistent_statute_is_swapped_for_the_official_one(self):
+        from scripts.ak_regulations_refresh import corrected_authority
+        notes = 'Eff. 1/1/90, Register 112\nAuthority: AS 03.05.010 AS 03.09.076'
+        old, new = corrected_authority(notes, ['AS 03.05.010', 'AS 03.05.076'], self.STATUS)
+        assert old == 'Authority: AS 03.05.010 AS 03.09.076'
+        assert new == 'Authority: AS 03.05.010 AS 03.05.076'
+
+    def test_subsection_in_our_note_is_kept(self):
+        from scripts.ak_regulations_refresh import corrected_authority
+        notes = 'Authority: AS 18.56.008 AS 36.30.015(f)'
+        _, new = corrected_authority(notes, ['AS 18.56.088', 'AS 36.30.015'], self.STATUS)
+        assert new == 'Authority: AS 18.56.088 AS 36.30.015(f)'
+
+    def test_statute_the_official_note_merely_omits_is_left_alone(self):
+        from scripts.ak_regulations_refresh import corrected_authority
+        notes = 'Authority: AS 03.05.010 Former AS 38.05.058'
+        assert corrected_authority(notes, ['AS 03.05.010'], self.STATUS) is None
+
+    def test_live_statutes_that_differ_are_left_alone(self):
+        from scripts.ak_regulations_refresh import corrected_authority
+        notes = 'Authority: AS 03.05.010 AS 44.33.020'
+        assert corrected_authority(notes, ['AS 03.05.010', 'AS 03.05.076'], self.STATUS) is None
+
+    def test_same_statutes_need_no_change(self):
+        from scripts.ak_regulations_refresh import corrected_authority
+        assert corrected_authority('Authority: AS 03.05.010', ['AS 03.05.010'], self.STATUS) is None

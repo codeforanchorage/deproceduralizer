@@ -29,6 +29,9 @@ Usage:
     python ak_regulations_refresh.py --add-missing         # dry run: list sections to add
     python ak_regulations_refresh.py --add-missing --execute
 
+    python ak_regulations_refresh.py --fix-authority       # dry run: list notes to correct
+    python ak_regulations_refresh.py --fix-authority --execute
+
 --citation refreshes the named sections even when the snapshot is not at a
 newer Register. Use it for sections whose Cornell text is known to be wrong
 (garbled words, unfilled "{effective date}" placeholders, old text left in).
@@ -39,6 +42,13 @@ at all (new sections adopted since Cornell's last update). A new section goes
 under the article whose existing section numbers span it; when no article
 does, it goes directly under its chapter. Sections whose chapter is not in the
 database are reported and left out.
+
+--fix-authority leaves the text alone and corrects Authority notes. Cornell
+writes out the official note's shortened citations and sometimes gets them
+wrong ("AS 03.09.076" for AS 03.05.076). A note is replaced only when it names
+a statute that is repealed, renumbered or not in the snapshot, the official
+note does not, and the official note names the same number of other statutes
+in its place. Follow it with ak_statutes.py --links-only.
 
 --reset-analysis also clears each refreshed section's summary and deletes its
 compliance matches and analyses, so the next summarization, regex scan and
@@ -66,6 +76,10 @@ MISSING_REPORT_FILE = DATA_DIR / 'ak_regulations_added.json'
 _NOTES_SPLIT_PATTERN = re.compile(r'\n?Notes\n')
 _REGISTER_PATTERN = re.compile(r'Register (\d{1,3})\b')
 _WORD_PATTERN = re.compile(r'[a-z0-9$%]+')
+_STATUTE_PATTERN = re.compile(r'AS \d{2}\.\d{2}\.\d{3}')
+_STATUTE_TOKEN_PATTERN = re.compile(r'AS \d{2}\.\d{2}\.\d{3}(?:\([^)\s]+\))*')
+_AUTHORITY_PREFIX = 'Authority:'
+_DEAD_STATUTE_STATUSES = ('repealed', 'renumbered', None)
 _CITATION_PATTERN = re.compile(r'^(\d+) AAC (\d+)\.(\d+)$')
 AKLEG_SECTION_URL = 'https://www.akleg.gov/basis/aac.asp#{title}.{chapter}.{number}'
 _PARENT_COLUMNS = ('aac_title', 'aac_title_name', 'aac_part', 'aac_part_name', 'aac_chapter',
@@ -109,6 +123,94 @@ def build_content(text: str, history: Optional[str], authority: List[str]) -> st
         notes.append('Authority: ' + ' '.join(authority))
     body = (text or '').strip()
     return f"{body}\n\nNotes\n" + '\n'.join(notes) if notes else body
+
+
+def corrected_authority(notes: str, official: List[str],
+                        statute_status: Dict[str, str]) -> Optional[tuple[str, str]]:
+    """
+    (old line, new line) when a section's Authority note should be replaced.
+
+    official is the snapshot's list of statutes. The new line follows its
+    order and keeps a subsection our note gives, such as "AS 36.30.015(f)",
+    which the snapshot leaves off.
+    """
+    old_line = next((line for line in (notes or '').split('\n')
+                     if line.startswith(_AUTHORITY_PREFIX)), None)
+    theirs = _STATUTE_PATTERN.findall(' '.join(official))
+    if old_line is None or not theirs:
+        return None
+    our_tokens = {_STATUTE_PATTERN.match(token).group(): token
+                  for token in _STATUTE_TOKEN_PATTERN.findall(old_line)}
+    only_ours = [s for s in our_tokens if s not in theirs]
+    only_theirs = [s for s in theirs if s not in our_tokens]
+    if not only_ours or len(only_ours) != len(only_theirs):
+        return None
+    if not any(statute_status.get(s) in _DEAD_STATUTE_STATUSES for s in only_ours):
+        return None
+    if any(statute_status.get(s) in _DEAD_STATUTE_STATUSES for s in only_theirs):
+        return None
+    new_line = f"{_AUTHORITY_PREFIX} " + ' '.join(our_tokens.get(s, s) for s in dict.fromkeys(theirs))
+    return old_line, new_line
+
+
+def find_authority_fixes(snapshot: Dict[str, Dict], statute_status: Dict[str, str]) -> List[Dict]:
+    """Sections in force whose Authority note Cornell wrote out wrongly."""
+    conn = get_db_connection()
+    if conn is None:
+        raise RuntimeError("Could not connect to database")
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT id, citation, content FROM regulatory_documents
+                WHERE jurisdiction = 'AK' AND type = 'regulation' AND hierarchy_level = 'section'
+                ORDER BY id
+            """)
+            documents = cur.fetchall()
+    finally:
+        conn.close()
+
+    fixes = []
+    for doc_id, citation, content in documents:
+        row = snapshot.get(citation)
+        if row is None or row.get('status') != 'active':
+            continue
+        _, notes = split_notes(content)
+        lines = corrected_authority(notes, parse_authority(row.get('authority')), statute_status)
+        if lines:
+            fixes.append({'id': doc_id, 'citation': citation, 'old': lines[0], 'new': lines[1]})
+    return fixes
+
+
+def apply_authority_fixes(fixes: List[Dict]) -> int:
+    conn = get_db_connection()
+    if conn is None:
+        raise RuntimeError("Could not connect to database")
+    updated, start = 0, time.time()
+    try:
+        with conn.cursor() as cur:
+            for done, fix in enumerate(fixes, 1):
+                cur.execute("""
+                    UPDATE regulatory_documents SET content = replace(content, %s, %s)
+                    WHERE id = %s AND jurisdiction = 'AK'
+                """, (fix['old'], fix['new'], fix['id']))
+                updated += cur.rowcount
+                if done % 100 == 0 or done == len(fixes):
+                    rate = done / max(time.time() - start, 0.001)
+                    print(f"  Corrected {done}/{len(fixes)} notes, ETA: {(len(fixes) - done) / rate:.0f}s")
+        conn.commit()
+    finally:
+        conn.close()
+    return updated
+
+
+def read_statute_status(snapshot_path: Path) -> Dict[str, str]:
+    """Status of every Alaska Statutes section in the snapshot ('AS 08.01.065')."""
+    conn = sqlite3.connect(f"file:{snapshot_path.as_posix()}?mode=ro", uri=True)
+    try:
+        return {citation: status for citation, status in conn.execute(
+            "SELECT citation, status FROM sections WHERE kind = 'statutes'")}
+    finally:
+        conn.close()
 
 
 def refresh_reason(db_content: str, snapshot_row: Dict, require_newer: bool = True) -> Optional[str]:
@@ -377,6 +479,9 @@ def main():
                              'is not at a newer Register. For sections whose Cornell text is known to be wrong')
     parser.add_argument('--citation-file', type=str, metavar='PATH',
                         help='Like --citation, reading one citation per line from a file')
+    parser.add_argument('--fix-authority', action='store_true',
+                        help='Correct Authority notes that name a statute the official note does not, '
+                             'instead of refreshing')
     parser.add_argument('--add-missing', action='store_true',
                         help='Add sections in force at akleg.gov that the database lacks, instead of refreshing')
     args = parser.parse_args()
@@ -390,6 +495,18 @@ def main():
     print(f"Reading AAC sections from {snapshot_path} ...")
     snapshot = read_snapshot(snapshot_path)
     print(f"  {len(snapshot)} sections in snapshot")
+
+    if args.fix_authority:
+        fixes = find_authority_fixes(snapshot, read_statute_status(snapshot_path))
+        print(f"\nAuthority notes to correct: {len(fixes)}")
+        for fix in fixes[:5]:
+            print(f"  e.g. {fix['citation']}: {fix['old']}\n       -> {fix['new']}")
+        if not args.execute:
+            print("\nDry run. Pass --execute to update the database.")
+            return
+        print(f"\nCorrected {apply_authority_fixes(fixes)} notes.")
+        print("Next: ak_statutes.py --links-only, so the statute links follow the corrected notes.")
+        return
 
     if args.add_missing:
         missing, left_out = find_missing_sections(snapshot)
