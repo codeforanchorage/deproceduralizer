@@ -76,3 +76,43 @@ class TestBuildContent:
 
     def test_no_notes_block_when_there_is_nothing_to_note(self):
         assert build_content("(a) Text.", "", []) == "(a) Text."
+
+
+class TestAddMissing:
+    """Placement of sections the snapshot has and Cornell does not."""
+
+    ARTICLES = [
+        {'id': 1, 'low': 5, 'high': 90},
+        {'id': 5, 'low': 400, 'high': 460},
+    ]
+
+    def test_parse_citation(self):
+        from scripts.ak_regulations_refresh import parse_citation
+        assert parse_citation('20 AAC 25.1000') == ('20', '25', '1000')
+        assert parse_citation('7 AAC 110.605') == ('7', '110', '605')
+        assert parse_citation('3 AAC 08.810') == ('3', '08', '810')
+
+    @pytest.mark.parametrize('citation', ['AS 08.01.065', '20 AAC 25', '20 AAC 25.10a', '', None])
+    def test_parse_citation_rejects_other_forms(self, citation):
+        from scripts.ak_regulations_refresh import parse_citation
+        assert parse_citation(citation) is None
+
+    def test_number_inside_an_article_goes_to_that_article(self):
+        from scripts.ak_regulations_refresh import choose_parent
+        assert choose_parent(435, self.ARTICLES, chapter_id=99) == 5
+        assert choose_parent(5, self.ARTICLES, chapter_id=99) == 1
+        assert choose_parent(460, self.ARTICLES, chapter_id=99) == 5
+
+    def test_number_outside_every_article_goes_to_the_chapter(self):
+        from scripts.ak_regulations_refresh import choose_parent
+        assert choose_parent(1000, self.ARTICLES, chapter_id=99) == 99
+        assert choose_parent(200, self.ARTICLES, chapter_id=99) == 99
+
+    def test_chapter_without_articles_takes_the_section(self):
+        from scripts.ak_regulations_refresh import choose_parent
+        assert choose_parent(106, [], chapter_id=99) == 99
+
+    def test_section_url_points_at_the_akleg_anchor(self):
+        from scripts.ak_regulations_refresh import AKLEG_SECTION_URL
+        assert (AKLEG_SECTION_URL.format(title='20', chapter='25', number='1000')
+                == 'https://www.akleg.gov/basis/aac.asp#20.25.1000')
