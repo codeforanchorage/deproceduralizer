@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, FormEvent } from 'react';
-import { validatePassword } from '@/lib/actions/auth';
+import { signIn } from '@/lib/auth/sign-in';
 import { Button } from '@/components/ui';
 
 /**
  * Full-page password authentication form.
  *
- * Validates password against SITE_PASSWORD env var. On success, stores
- * authentication state in localStorage and reloads to show main app.
+ * Sends the password to the login endpoint, which checks it against
+ * SITE_PASSWORD and sets the session cookie the server requires. On success,
+ * also records the state in localStorage for AuthGuard and reloads.
  *
  * Design follows "modern civic" aesthetic - professional, trustworthy,
  * accessible, with no gratuitous decoration.
@@ -24,10 +25,10 @@ export function PasswordForm() {
     setIsSubmitting(true);
 
     try {
-      const result = await validatePassword(password);
+      const result = await signIn({ password });
 
       if (result.success) {
-        // Store auth state in localStorage
+        // The server has set the session cookie; tell AuthGuard too
         localStorage.setItem('isAuthenticated', 'true');
         // Reload to trigger AuthGuard re-render
         window.location.href = '/';

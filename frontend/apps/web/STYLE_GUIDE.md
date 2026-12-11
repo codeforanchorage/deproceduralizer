@@ -2867,7 +2867,7 @@ apps/web/src/
 │   ├── actions/
 │   │   ├── types.ts             # ActionResult type and helpers
 │   │   ├── analysis.ts          # Pipeline analysis detail actions
-│   │   ├── auth.ts              # Password protection actions
+│   │   ├── auth.ts              # Share-link generation (login is the /auth/session route; see src/proxy.ts)
 │   │   ├── bookmarks.ts         # Bookmark toggle actions
 │   │   ├── compliance-issues.ts # Compliance issue CRUD
 │   │   ├── cross-references.ts  # Cross-reference actions

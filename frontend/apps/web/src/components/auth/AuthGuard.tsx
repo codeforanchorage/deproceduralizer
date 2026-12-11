@@ -3,6 +3,7 @@
 import { useState, useEffect, ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { PasswordForm } from './PasswordForm';
+import { isAuthBypassedByEnvironment } from '@/lib/auth/bypass';
 
 interface AuthGuardProps {
   children: ReactNode;
@@ -22,9 +23,7 @@ function isAuthBypassed(): boolean {
   if (typeof window !== 'undefined' && (window as any).__TEST_AUTH_FLOW__) {
     return false;
   }
-  if (process.env.NODE_ENV === 'development') return true;
-  if (process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview') return true;
-  return false;
+  return isAuthBypassedByEnvironment();
 }
 
 /**
@@ -36,9 +35,9 @@ function isAuthBypassed(): boolean {
  * Routes in PUBLIC_ROUTES are always rendered (e.g. /auth handles
  * one-time share token validation before the user is authenticated).
  *
- * This is intentionally a lightweight client-side check - it can be
- * bypassed via devtools, but that's acceptable per requirements.
- * Server-side validation happens in the auth actions.
+ * This is only the browser half: it decides what to draw. The password is
+ * enforced on the server by src/proxy.ts, which refuses pages, data and
+ * server actions to any visitor without a valid session cookie.
  */
 export function AuthGuard({ children }: AuthGuardProps) {
   const pathname = usePathname();

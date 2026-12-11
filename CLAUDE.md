@@ -39,7 +39,9 @@ When working on the Next.js frontend, follow these patterns:
 - Auth is automatically bypassed in development (`NODE_ENV === 'development'`) and Vercel preview (`NEXT_PUBLIC_VERCEL_ENV === 'preview'`) — no password form appears
 - Production always requires the `SITE_PASSWORD` — bypass conditions are compile-time constants that cannot trigger in production builds
 - To test the auth flow in Playwright, use `addInitScript(() => { window.__TEST_AUTH_FLOW__ = true })` to re-enable the password form
-- The auth system is intentionally client-side (localStorage) — see `AuthGuard.tsx`
+- The password is enforced on the server by `frontend/apps/web/src/proxy.ts`: without a valid `site_session` cookie, pages redirect to `/auth` and server actions get 401. The cookie is set only by the `/auth/session` route handler (password or one-time share link). `AuthGuard.tsx` (localStorage) only decides what the browser draws
+- Login must stay a route handler, not a server action: server actions are POSTs to the calling page, so opening any page to unauthenticated POSTs would expose every action
+- The bypass rule lives in `lib/auth/bypass.ts` and is shared by the proxy and `AuthGuard`, so the two cannot disagree
 
 ### Avoid Duplication Patterns
 - Before creating a new component, check if similar components exist (queues, cards, filters, modals)
@@ -127,7 +129,7 @@ When working on the Next.js frontend, follow these patterns:
 - Use `scripts.summarization.cli` for hierarchical document summarization.
 - Use `backend/scripts/fines_scanner.py` for fines, fees & penalties extraction.
 - Use `scripts.statute_review` (export_findings, apply_reviews) to check burdensome findings against the statutes; the reviewer brief is `backend/scripts/statute_review/BRIEF.md`.
-- Use `backend/scripts/ak_regulations_refresh.py` to refresh stale AAC sections from the akleg.gov snapshot (dry run by default).
+- Use `backend/scripts/ak_regulations_refresh.py` to refresh stale AAC sections from the akleg.gov snapshot, and with `--add-missing` to add sections Cornell lacks (dry run by default).
 - When adding/removing backend scripts, update `docs/OPERATIONS.md`.
 - Scrapers handle migration automatically via `lib.migration.migrate_regulations_to_db()`.
 

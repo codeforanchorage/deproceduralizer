@@ -2,21 +2,22 @@
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { validateShareToken } from '@/lib/actions/auth';
+import { signIn } from '@/lib/auth/sign-in';
 import { PasswordForm } from '@/components/auth/PasswordForm';
 import { toast } from 'sonner';
 
 /**
- * Share token authentication page.
+ * Login page. The proxy sends every visitor without a session here.
  *
- * Validates one-time share tokens from URL query parameter.
- * On success: authenticates user and redirects to homepage.
- * On failure: shows error and falls back to password form.
+ * With a `token` query parameter it validates a one-time share link:
+ * on success it signs the visitor in and goes to the homepage, on failure it
+ * shows an error above the password form. Without one it shows the form.
  */
 export default function AuthPage() {
   const searchParams = useSearchParams();
   const [isValidating, setIsValidating] = useState(true);
   const [validationFailed, setValidationFailed] = useState(false);
+  const [linkRejected, setLinkRejected] = useState(false);
 
   useEffect(() => {
     const token = searchParams.get('token');
@@ -31,7 +32,7 @@ export default function AuthPage() {
     // Validate the token
     const validateToken = async () => {
       try {
-        const result = await validateShareToken(token);
+        const result = await signIn({ token });
 
         if (result.success) {
           // Set auth state in localStorage
@@ -59,12 +60,14 @@ export default function AuthPage() {
           // Token validation failed
           setIsValidating(false);
           setValidationFailed(true);
+          setLinkRejected(true);
           toast.error(result.error || 'Invalid or already used link');
         }
       } catch (error) {
         console.error('Token validation error:', error);
         setIsValidating(false);
         setValidationFailed(true);
+        setLinkRejected(true);
         toast.error('An error occurred while validating the link');
       }
     };
@@ -91,6 +94,7 @@ export default function AuthPage() {
     return (
       <div>
         <PasswordForm />
+        {linkRejected && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50">
           <div className="px-4 py-3 bg-[var(--color-danger-bg)] border border-[var(--color-danger)] rounded-[var(--radius-md)] shadow-lg">
             <p className="text-sm text-[var(--color-danger)] font-medium">
@@ -101,6 +105,7 @@ export default function AuthPage() {
             </p>
           </div>
         </div>
+        )}
       </div>
     );
   }
