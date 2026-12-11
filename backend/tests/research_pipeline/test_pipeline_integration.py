@@ -6,6 +6,7 @@ Run DB tests: cd backend && pytest tests/research_pipeline/test_pipeline_integra
 Skip DB tests: cd backend && pytest tests/research_pipeline/test_pipeline_integration.py -m "not db"
 """
 
+import sys
 import pytest
 from pathlib import Path
 from unittest.mock import patch
@@ -3960,7 +3961,7 @@ class TestCLIIntegrationSubprocess:
         import subprocess
 
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--help"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--help"],
             capture_output=True,
             text=True,
             cwd=str(BACKEND_DIR),
@@ -3980,7 +3981,7 @@ class TestCLIIntegrationSubprocess:
         import subprocess
 
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--help"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--help"],
             capture_output=True,
             text=True,
             cwd=str(BACKEND_DIR),
@@ -3995,7 +3996,7 @@ class TestCLIIntegrationSubprocess:
         import subprocess
 
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--help"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--help"],
             capture_output=True,
             text=True,
             cwd=str(BACKEND_DIR),

@@ -4,6 +4,7 @@ CLI tests for the research pipeline.
 Uses subprocess to test actual CLI behavior rather than reimplementing argparse.
 """
 
+import sys
 import os
 import subprocess
 from pathlib import Path
@@ -39,7 +40,7 @@ class TestCLIHelp:
     def cli_help_output(self):
         """Get CLI --help output once for multiple tests."""
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--help"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--help"],
             capture_output=True,
             text=True,
             cwd=BACKEND_DIR,
@@ -91,7 +92,7 @@ class TestCLIDefaults:
     def test_all_issues_dry_run_by_default(self):
         """--state nj --all-issues should dry-run by default (no --execute)."""
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--state", "nj", "--all-issues"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--state", "nj", "--all-issues"],
             capture_output=True,
             text=True,
             cwd=BACKEND_DIR,
@@ -104,7 +105,7 @@ class TestCLIDefaults:
     def test_issue_selection_required(self):
         """--state alone should fail — must specify --issue or --all-issues."""
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--state", "nj"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--state", "nj"],
             capture_output=True,
             text=True,
             cwd=BACKEND_DIR,
@@ -117,7 +118,7 @@ class TestCLIDefaults:
     def test_single_issue_dry_run_by_default(self):
         """--issue mail_only should dry-run by default."""
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli",
+            [sys.executable, "-m", "scripts.research_pipeline.cli",
              "--state", "nj", "--issue", "mail_only"],
             capture_output=True,
             text=True,
@@ -133,7 +134,7 @@ class TestCLIDefaults:
     def test_help_shows_defaults(self):
         """Help text should show default values."""
         result = subprocess.run(
-            ["python3", "-m", "scripts.research_pipeline.cli", "--help"],
+            [sys.executable, "-m", "scripts.research_pipeline.cli", "--help"],
             capture_output=True,
             text=True,
             cwd=BACKEND_DIR,

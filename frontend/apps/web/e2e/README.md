@@ -50,7 +50,11 @@ Tests that modify data in the database:
 - Status changes
 - Queue replacement behavior
 
-These tests include cleanup logic to restore data after running.
+These tests do not restore what they change: the review form cannot save a review back to "unreviewed", so a reviewed row stays reviewed and keeps its "E2E Test" notes. CI runs them on a throwaway database. Against a database you keep or upload, leave them out:
+
+```bash
+pnpm test:e2e --grep-invert @mutation
+```
 
 ## Environment Variables
 
