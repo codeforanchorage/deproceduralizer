@@ -226,6 +226,7 @@ export function BarChart({
                   dominantBaseline="middle"
                   className="text-xs fill-[var(--color-text-secondary)]"
                 >
+                  <title>{datum.label}</title>
                   {truncateLabel(datum.label, 15)}
                 </text>
               ))

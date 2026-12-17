@@ -146,9 +146,8 @@ export function TierDistributionChart({
               Final Classifications
             </h4>
             {['burdensome', 'justified', 'unrelated'].map(classification => {
-              const t2 = classificationBreakdown.tier2[classification] || 0;
-              const t3 = classificationBreakdown.tier3[classification] || 0;
-              const total = t2 + t3;
+              // Count each record once, at its latest tier (Tier 3 overrides Tier 2)
+              const total = classificationBreakdown.coalesced[classification] || 0;
               if (total === 0) return null;
 
               return (
@@ -179,9 +178,8 @@ export function TierDistributionChart({
               Early Exits
             </h4>
             {['all_false_positives', 'needs_research'].map(classification => {
-              const t1 = classificationBreakdown.tier1[classification] || 0;
-              const t2 = classificationBreakdown.tier2[classification] || 0;
-              const total = t1 + t2;
+              // Records that stopped here; a Tier 1 'needs_research' that went on to Tier 2 is not an exit
+              const total = classificationBreakdown.coalesced[classification] || 0;
               if (total === 0) return null;
 
               return (

@@ -20,6 +20,16 @@ interface StatuteDetailSidebarProps {
   childStatutes: StatuteHierarchyNode[];
 }
 
+/**
+ * Breadcrumb text for a statute. Some grouping rows store an internal key as
+ * their citation (Alaska titles are "title:29"); show the title's lead
+ * ("Title 29") for those instead.
+ */
+function breadcrumbLabel(statute: { citation: string; title: string | null }): string {
+  if (!statute.citation.includes(':') || !statute.title) return statute.citation;
+  return statute.title.split(' - ')[0];
+}
+
 export function StatuteDetailSidebar({
   statute,
   state,
@@ -87,7 +97,7 @@ export function StatuteDetailSidebar({
                     className="px-2 py-1 rounded text-[var(--color-link)] hover:text-[var(--color-link-hover)] hover:bg-[var(--color-neutral-100)] transition-colors duration-[var(--duration-fast)] max-w-[250px] truncate inline-block"
                     title={ancestor.title}
                   >
-                    {ancestor.citation}
+                    {breadcrumbLabel(ancestor)}
                   </Link>
                 </span>
               ))}

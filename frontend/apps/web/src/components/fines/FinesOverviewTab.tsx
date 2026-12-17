@@ -48,6 +48,31 @@ function titleCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/**
+ * Shorten agency names for chart labels, which are cut at 15 characters:
+ * drop the first word most names share (the jurisdiction, e.g. "Alaska") when a
+ * capitalized word follows it, and abbreviate "Department", so
+ * "Alaska Department of Health" becomes "Dept. of Health".
+ */
+function shortAgencyNames(names: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const name of names) {
+    const word = name.split(' ')[0];
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  const [common, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const prefix = count * 2 > names.length ? `${common} ` : null;
+  // Chart bars are keyed by label: a name whose short form is already taken keeps its full name
+  const used = new Set<string>();
+  return names.map((name) => {
+    const rest = prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name;
+    const short = (/^[A-Z]/.test(rest) ? rest : name).replace(/\bDepartment\b/g, 'Dept.');
+    const label = used.has(short) ? name : short;
+    used.add(label);
+    return label;
+  });
+}
+
 export function FinesOverviewTab({ stats }: FinesOverviewTabProps) {
   const typeData = (stats?.byType ?? []).map(d => ({
     label: PENALTY_TYPE_LABELS_PLURAL[d.type] ?? d.type,
@@ -64,8 +89,10 @@ export function FinesOverviewTab({ stats }: FinesOverviewTabProps) {
     value: d.count,
   }));
 
-  const agencyData = (stats?.byAgency ?? []).map(d => ({
-    label: d.agency,
+  const byAgency = stats?.byAgency ?? [];
+  const agencyLabels = shortAgencyNames(byAgency.map(d => d.agency));
+  const agencyData = byAgency.map((d, i) => ({
+    label: agencyLabels[i],
     value: d.count,
   }));
 

@@ -127,7 +127,9 @@ export async function getPriorityPicks(
       });
     }
 
-    // Fallback: top highest-severity items, bookmarked first
+    // Fallback: the most severe burdensome items, bookmarked first.
+    // The classification filter uses the latest tier, so findings a later
+    // review overturned (Tier 3 justified or unrelated) are left out.
     const FALLBACK_SIZE = 3;
     const [bookmarkedHigh, allHigh] = await Promise.all([
       complianceIssuesRepo.getAnalysisListPaginated(state, {
@@ -135,14 +137,14 @@ export async function getPriorityPicks(
         pageSize: FALLBACK_SIZE,
         sortBy: 'severity',
         sortOrder: 'desc',
-        filters: { severity: 'high', bookmarkedOnly: true },
+        filters: { classification: 'burdensome', bookmarkedOnly: true },
       }),
       complianceIssuesRepo.getAnalysisListPaginated(state, {
         page: 1,
         pageSize: FALLBACK_SIZE,
         sortBy: 'severity',
         sortOrder: 'desc',
-        filters: { severity: 'high' },
+        filters: { classification: 'burdensome' },
       }),
     ]);
 
