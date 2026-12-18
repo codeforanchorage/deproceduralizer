@@ -88,10 +88,58 @@ export const AAC_TITLE_DEPARTMENTS: Record<string, string> = {
   '23': "Office of Victims' Rights",
 };
 
+/**
+ * Anchorage Municipal Code (AMC) and Code of Regulations (AMCR, "R" titles)
+ * title → subject. Anchorage titles are organized by subject, not department.
+ * Source: the eCode360 outline of the Anchorage code (2026-12-17).
+ */
+export const AMC_TITLE_SUBJECTS: Record<string, string> = {
+  '1': 'General Provisions',
+  '2': 'Legislative Branch',
+  '3': 'Administration',
+  '4': 'Boards and Commissions',
+  '5': 'Equal Rights',
+  '6': 'Finance',
+  '7': 'Purchasing',
+  '8': 'Penal Code',
+  '9': 'Vehicles and Traffic',
+  '10': 'Business Licenses and Regulations',
+  '11': 'Transportation',
+  '12': 'Taxation',
+  '14': 'Administrative Enforcement',
+  '15': 'Environmental Protection',
+  '16': 'Health',
+  '17': 'Animals',
+  '19': 'Special Assessments',
+  '21': 'Land Use Planning',
+  '23': 'Building Codes',
+  '24': 'Streets and Rights-of-Way',
+  '25': 'Public Lands',
+  '26': 'Utilities',
+  '27': 'Service Areas',
+  '28': 'Elections',
+  '29': 'Schools',
+  'R2': 'Legislative Branch (Regulations)',
+  'R3': 'Administration (Regulations)',
+  'R4': 'Boards and Commissions (Regulations)',
+  'R6': 'Finance (Regulations)',
+  'R9': 'Vehicles and Traffic (Regulations)',
+  'R10': 'Business Licenses (Regulations)',
+  'R11': 'Transportation (Regulations)',
+  'R14': 'Penalties (Regulations)',
+  'R15': 'Environmental Protection (Regulations)',
+  'R16': 'Health (Regulations)',
+  'R21': 'Planning and Zoning (Regulations)',
+  'R23': 'Building Safety (Regulations)',
+  'R24': 'Streets and Rights-of-Way (Regulations)',
+  'R25': 'Public Grounds (Regulations)',
+};
+
 export function getDepartmentName(
   nycrrTitle: number | null,
   njacTitle: string | null,
-  aacTitle: string | null = null
+  aacTitle: string | null = null,
+  amcTitle: string | null = null
 ): string {
   if (nycrrTitle !== null) {
     return NYCRR_TITLE_DEPARTMENTS[nycrrTitle] ?? `Title ${nycrrTitle}`;
@@ -101,6 +149,9 @@ export function getDepartmentName(
   }
   if (aacTitle !== null) {
     return AAC_TITLE_DEPARTMENTS[aacTitle] ?? `Title ${aacTitle}`;
+  }
+  if (amcTitle !== null) {
+    return AMC_TITLE_SUBJECTS[amcTitle] ?? `Title ${amcTitle}`;
   }
   return '';
 }

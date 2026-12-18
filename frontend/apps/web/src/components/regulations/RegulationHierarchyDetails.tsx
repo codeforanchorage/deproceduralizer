@@ -7,7 +7,8 @@ interface RegulationHierarchyDetailsProps {
     RegulationWithAnalysis,
     'hierarchyLevel' | 'nycrrTitle' | 'nycrrPart' | 'nycrrSection' | 'parentId' | 'hierarchyPath'
   > &
-    Partial<Pick<RegulationWithAnalysis, 'aacTitle' | 'aacPart' | 'aacChapter' | 'aacArticle' | 'aacSection'>>;
+    Partial<Pick<RegulationWithAnalysis, 'aacTitle' | 'aacPart' | 'aacChapter' | 'aacArticle' | 'aacSection'>> &
+    Partial<Pick<RegulationWithAnalysis, 'amcTitle' | 'amcChapter' | 'amcArticle' | 'amcSection'>>;
   /** Show all fields including parent ID and path (default: false) */
   showAllFields?: boolean;
   className?: string;
@@ -32,9 +33,10 @@ export function RegulationHierarchyDetails({
 }: RegulationHierarchyDetailsProps) {
   const { hierarchyLevel, nycrrTitle, nycrrPart, nycrrSection, parentId, hierarchyPath } = regulation;
   const { aacTitle, aacPart, aacChapter, aacArticle, aacSection } = regulation;
+  const { amcTitle, amcChapter, amcArticle, amcSection } = regulation;
 
   // Check if we have any data to show
-  const hasBasicData = hierarchyLevel || nycrrTitle || nycrrPart || nycrrSection || aacTitle;
+  const hasBasicData = hierarchyLevel || nycrrTitle || nycrrPart || nycrrSection || aacTitle || amcTitle;
   const hasExtendedData = parentId || hierarchyPath;
 
   if (!hasBasicData && !(showAllFields && hasExtendedData)) {
@@ -77,6 +79,20 @@ export function RegulationHierarchyDetails({
       ].map(({ label, value }) =>
         value ? (
           <div key={`aac-${label}`}>
+            <span className="font-medium text-[var(--color-text-secondary)]">{label}:</span>
+            <span className="ml-2">{value}</span>
+          </div>
+        ) : null
+      )}
+      {/* Anchorage code: title > chapter > article > section */}
+      {[
+        { label: 'Title', value: amcTitle },
+        { label: 'Chapter', value: amcChapter },
+        { label: 'Article', value: amcArticle },
+        { label: 'Section', value: amcSection },
+      ].map(({ label, value }) =>
+        value ? (
+          <div key={`amc-${label}`}>
             <span className="font-medium text-[var(--color-text-secondary)]">{label}:</span>
             <span className="ml-2">{value}</span>
           </div>

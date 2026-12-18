@@ -180,6 +180,14 @@ export const TreeNode = memo(function TreeNode({
                 {node.aacChapter && `Chapter ${node.aacChapter}`}
               </span>
             )}
+            {/* Anchorage code citation */}
+            {(node.amcTitle || node.amcChapter) && (
+              <span className="text-[var(--color-text-secondary)]">
+                {node.amcTitle && `Title ${node.amcTitle}`}
+                {node.amcTitle && node.amcChapter && ' · '}
+                {node.amcChapter && `Chapter ${node.amcChapter}`}
+              </span>
+            )}
             {/* Child/match counts */}
             {node.childCount > 0 && (
               <span className="ml-auto flex items-center gap-1.5">

@@ -132,7 +132,9 @@ This ensures citations to the original document resolve to the most current revi
 | NYCRR | `18 NYCRR 505.14` | Full-form NY citation |
 | NJAC | `N.J.A.C. 8:43-1.2` | Full-form NJ citation |
 | AAC | `7 AAC 46.021` | Full-form Alaska citation; `7 AAC 46` is a chapter reference |
-| AK statute | `AS 47.25.975` | Alaska Statutes; unresolved in `cross_references`, linked to statute rows by `ak_statutes.py` in `regulation_statute_links` |
+| AK statute | `AS 47.25.975` | Alaska Statutes; unresolved in `cross_references`, linked to statute rows by `ak_statutes.py` in `regulation_statute_links`. Also read from Anchorage text, with `target_jurisdiction = 'AK'`; a title written without its zero (`AS 9.45.170`) is padded, and the long form "section 29.35.010 of the Alaska Statutes" is read |
+| AMC | `AMC 21.05.010`, `AMCR 21.20.001` | Anchorage Municipal Code and Code of Regulations; `ref_type` `amc`. In Anchorage sources only, the bare forms `section 21.05.010`, `chapter 9.28` and `title 21` are also read (`JURISDICTION_PATTERNS`) |
+| Anchorage Charter | `Anchorage Charter 4.01`, `Charter section 4.01` | Resolved to `statutes` rows with `target_jurisdiction = 'ANC'`; no `target_document_id` |
 | NY Short-form | `section 624.8 of this Part` | Requires source context |
 | Same-section | `paragraph (a) of this section` | Internal reference |
 | Form | `LDSS-4013B` | Government form IDs (display only, not resolved) |

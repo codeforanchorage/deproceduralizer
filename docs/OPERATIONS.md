@@ -35,7 +35,7 @@ Separate pipeline:
 
 ## Full State Analysis (e.g., NY)
 
-Replace `NY`/`ny` with `NJ`/`nj` for New Jersey, `NYC`/`nyc` for New York City, or `AK`/`ak` for Alaska. All commands run from the project root unless noted.
+Replace `NY`/`ny` with `NJ`/`nj` for New Jersey, `NYC`/`nyc` for New York City, `AK`/`ak` for Alaska, or `ANC`/`anc` for the Municipality of Anchorage. All commands run from the project root unless noted.
 
 ### Step 1: Scrape Regulations
 
@@ -97,6 +97,28 @@ python backend/scripts/ak_regulations_refresh.py --citation "7 AAC 50.825" --exe
 - `--fix-authority` leaves the text alone and corrects Authority notes where Cornell wrote out the official note's shortened citations wrongly ("AS 03.09.076" for AS 03.05.076). A note is replaced only when it names a repealed or nonexistent statute that the official note does not, and the official note names the same number of other statutes in its place (149 notes in December 2026). Run `ak_statutes.py --links-only` afterwards. History notes are not corrected automatically: the snapshot's history is itself wrong for some sections (18 AAC 80 and 20 AAC 05 carry the history of earlier, repealed sections with the same numbers)
 - `--add-missing` adds sections the snapshot has in force that Cornell does not have at all (adopted since Cornell's last update). Each goes under the article whose existing section numbers span it; a number outside every article's span may open an article the database lacks, so it goes directly under its chapter. A section whose chapter is not in the database is reported and left out. New rows link to `https://www.akleg.gov/basis/aac.asp#<title>.<chapter>.<section>` and are listed in `data/ak_regulations_added.json`. In December 2026 this added 116 sections (89 directly under a chapter; `11 AAC 98.010` left out). Then run `refresh_hierarchy_stats.py --state ak`, summarization, cross-references, `ak_statutes.py --links-only`, the regex scan, and the research pipeline (ask first)
 - A later full Cornell scrape deletes these rows in its stale-document cleanup, because their URLs are not Cornell pages. Run `--add-missing` again afterwards; sections Cornell has picked up by then are no longer missing and are not added twice
+
+For the Municipality of Anchorage (Charter, Anchorage Municipal Code and Anchorage Municipal Code of Regulations, from the publisher's eCode360 API):
+```bash
+python backend/scripts/anc_code_fetch.py --dry-run           # outline only: 1 request, lists what would be fetched
+python backend/scripts/anc_code_fetch.py --limit 30          # the next 30 chapters not yet cached
+python backend/scripts/anc_code_fetch.py                     # everything not yet cached
+python backend/scripts/anc_code_loader.py --parse-only       # cache → data/anc_*_complete.json, no database
+python backend/scripts/anc_code_loader.py                    # cache → DB (regulations, Charter, display columns, exclusions, hierarchy stats)
+```
+
+- Needs migration `0095_add_anchorage_support.sql`, and `ECODE_API_KEY` / `ECODE_API_SECRET` in the root `.env` (never printed)
+- **Only `anc_code_fetch.py` talks to eCode360, and it is deliberately slow:** one request at a time, 15 seconds apart (`--delay`), one whole chapter per request, capped by `--max-requests` (default 800). It stops at once on 401, 403 or 429. Responses are cached in `data/anc_ecode_cache/` (`toc.json`, `chapters.json`, `content/<guid>.json`), so a stopped run resumes and a rerun fetches nothing; `--refresh` fetches again. Other flags: `--part charter|code|regulations`
+- The full download is 425 chapters (about 405 requests). In December 2026 it was done in runs of 30 with pauses between them and was never refused
+- `anc_code_loader.py` never talks to eCode360. The AMC and AMCR go into `regulatory_documents` (`jurisdiction = 'ANC'`, `amc_*` columns, `amc_code` `AMC` or `AMCR`) as title > chapter > [article] > section; AMCR keeps the `R` prefix in `amc_title` / `amc_chapter` / `amc_section` (`R21.20.001`) and drops it in the citation (`AMCR 21.20.001`). The Charter goes into `statutes` (`anc_article` / `anc_section`, citation `4.01`, cited "Anchorage Charter 4.01")
+- `source_index` is the eCode360 node id, so a partial cache can be loaded and rows keep their analyses as the cache grows. Stale rows are removed only when every chapter in the outline is cached
+- List items are put back after the colon that introduces them, and the trailing history note ("(AO No. 2013-93, ...)") moves to a `Notes` block. Titles, chapters and articles get their heading and the list of what they contain as content, because summarization skips documents with no content
+- Sections whose heading ends "(Repealed)" or "(Reserved)" are excluded from analysis (`excluded_by = 'anc_code_loader'`); exclusions from an earlier run are cleared first
+- Title 23 (building code) numbers its provisions one level deeper: 30 sections are headings with no text of their own, and their text is in the numbered sections after them (`23.70.708` → `23.70.708.1` ...)
+- Images are not loaded (18 sections have them). PDFs attached to a title (the Title 21 use tables, Title 2 exhibits and maps, the Title 12 map) are not in the API responses: `data/anc_ecode_cache/attachments.json` lists them by hand (title → name, match phrase, file), and each section that says something "is included as an attachment to this title" gets an `Attachment: <name> (<url>)` line in its Notes, which the regulation page shows as a link. Without that file no links are added
+- Flags: `--skip-code`, `--skip-charter`, `--cache-dir`
+- December 2026 load: 5,305 AMC/AMCR documents (48 titles, 395 chapters, 85 articles, 4,777 sections, 260 excluded) and the Charter (21 articles, 112 sections)
+- Then run cross-references (Step 5), summarization (Step 6, `--state ANC --all-titles --run-all-phases`), and the barrier pipeline (ask first)
 
 For NJ statutes (separate from NJAC regulations):
 ```bash
@@ -366,15 +388,17 @@ cd backend/scripts
 python3 -m cross_references.run_extraction --state NY --output db
 python3 -m cross_references.run_extraction --state NYC --output db   # RCNY → NYCRR links
 python3 -m cross_references.run_extraction --state AK --output db    # AAC → AAC links
+python3 -m cross_references.run_extraction --state ANC --output db   # AMC/AMCR → AMC, Charter, AAC and Alaska Statutes links
 ```
 
 - Extracts internal citations between regulatory documents (e.g., "18 NYCRR 505.14", "section 624.8 of this Part")
 - Regex-based detection → resolution to target document IDs
 - Reference types: NYCRR, NJAC, AAC, NY short-form, same-section, Alaska Statutes (`AS 47.25.975`: resolved when the statute is in the `statutes` table, so load statutes first; they have no `target_document_id`, and the frontend links them to the statute page by citation. `ak_statutes.py` also links them in `regulation_statute_links`)
+- Anchorage: `AMC 21.05.010`, `AMCR 21.20.001`, "Anchorage Charter 4.01", and, in Anchorage text only, the bare forms "section 21.05.010", "chapter 9.28", "title 21" and "Charter section 4.01". Charter references resolve to `statutes` rows with `target_jurisdiction = 'ANC'`; Alaska Statutes and AAC references resolve to the AK rows, so load AK first. A statute title written without its leading zero ("AS 9.45.170") is padded to "AS 09.45.170". December 2026: 7,825 found, 7,683 resolved
 - NYC mode: scans RCNY text for NYCRR citations, resolves against NY regulation documents
 - Use `--limit 50` to test on a subset, `--dry-run` to preview without writing
 - Use `--output json` to save results to file instead of DB, `--output console` for quick summary
-- Can filter by title: `--title 18` (NYCRR title for NY, RCNY title for NYC, AAC title for AK)
+- Can filter by title: `--title 18` (NYCRR title for NY, RCNY title for NYC, AAC title for AK, AMC title for ANC)
 
 | Cost | Time |
 |------|------|
@@ -745,6 +769,8 @@ cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --document-id 8
 
 Environment: `BARRIER_MODEL` overrides the model (default `claude-sonnet-4-6`, from `lib/llm.py`). Alaska was re-run with `BARRIER_MODEL=claude-sonnet-5-5` in December 2026: it cost about half as much as Sonnet 4.6 and, in a 100-section trial, raised more of the findings statute reviewers had upheld and fewer of those they had rejected. Sonnet 5.5 does not accept forced tool use, so `lib/batch.py` sends it a strict tool with every field required instead.
 
+Anchorage was analyzed the same way in December 2026 (`--state anc --limit 2000 --skip-topics --execute`, two rounds): 4,027 sections, 1,758 with findings, 7,281 findings, mean severity 2.04, 48 rated 5 or higher. Sections typed scope, definitions or reserved by summarization and very short sections are skipped by default (490 for Anchorage), so summarize first.
+
 A forced re-run (`--force`) deletes each section's findings, statute reviews included. To keep the reviews, export the reviewed findings first and run `scripts.statute_review.carry_barrier_reviews` afterwards (see the statute review table below).
 
 ### Step 11: Refresh Hierarchy Stats
@@ -1033,6 +1059,8 @@ These scripts help plan runs without making API calls or writing to the database
 | Command | Purpose |
 |---------|---------|
 | `python backend/scripts/estimate_compliance_run.py` | Token/cost/time estimates for research pipeline |
+| `python backend/scripts/anc_code_fetch.py` | Download the Anchorage Charter, AMC and AMCR from the eCode360 API into `data/anc_ecode_cache/`, one slow request per chapter; `--dry-run` lists what is missing |
+| `python backend/scripts/anc_code_loader.py` | Load the eCode360 cache into `regulatory_documents` and `statutes` (`ANC`); `--parse-only` writes JSON only |
 | `python backend/scripts/ak_regulations_refresh.py` | Refresh stale AAC sections from the akleg.gov snapshot; `--add-missing` adds sections Cornell lacks; `--citation` replaces named sections whose Cornell text is wrong (dry run by default) |
 | `cd backend && python3 -m scripts.statute_review.export_findings --state ak --out DIR` | Export burdensome findings in batches for statute review |
 | `cd backend && python3 -m scripts.statute_review.apply_reviews --state ak --in DIR --results DIR` | Validate statute review results and write them to the Tier 3 columns (dry run by default) |
@@ -1051,6 +1079,7 @@ These scripts help plan runs without making API calls or writing to the database
 | `data/scraped_data/` | NY scrape cache + progress files |
 | `data/nj_scraped_data/` | NJ scrape cache + progress files |
 | `data/ak_scraped_data/` | AK scrape cache + progress files |
+| `data/anc_ecode_cache/` | Anchorage eCode360 cache: outline, one file per chapter, `attachments.json` and the attached PDFs |
 | `data/outputs/batches/` | Batch processing results by issue type |
 | `backend/summaries_staging/` | Summarization batch results before DB import |
 
@@ -1176,6 +1205,8 @@ Costs depend on document count and average length. NY and NJ each have ~60K regu
 | NJ (NJAC) | `regulatory_documents` | ~60,000 | NJ.gov scraper |
 | NYC (RCNY) | `regulatory_documents` | 7,777 | ALP XML export |
 | AK (AAC) | `regulatory_documents` | not yet scraped | Cornell Law scraper |
+| ANC (AMC + AMCR) | `regulatory_documents` | 5,305 (4,777 sections) | eCode360 API cache |
+| ANC Charter | `statutes` | 21 articles, 112 sections | eCode360 API cache |
 | NY statutes | `statutes` | 41,348 | OpenLegislation API (94 laws) |
 | NJ statutes | `statutes` | ~16,000 | NJ.gov scraper |
 | AK statutes | `statutes` | 20,949 sections in the 2025 edition snapshot (not yet loaded) | Local `law.sqlite` snapshot |

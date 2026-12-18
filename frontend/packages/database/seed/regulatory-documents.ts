@@ -15,6 +15,7 @@ export interface DocumentTree {
   nj: { titles: SeedDocument[]; chapters: SeedDocument[]; subchapters: SeedDocument[]; sections: SeedDocument[] };
   nyc: { titles: SeedDocument[]; chapters: SeedDocument[]; sections: SeedDocument[] };
   ak: { titles: SeedDocument[]; parts: SeedDocument[]; chapters: SeedDocument[]; sections: SeedDocument[] };
+  anc: { titles: SeedDocument[]; chapters: SeedDocument[]; sections: SeedDocument[] };
 }
 
 /** The hard-coded NJ section id that smoke.spec.ts visits directly. */
@@ -79,6 +80,15 @@ const AK_TITLE = { number: '7', name: 'Health and Social Services' };
 const AK_PART = { number: '3', name: 'Public Assistance and Medical Assistance' };
 const AK_CHAPTERS: Array<[string, string]> = [['37', 'Public Assistance'], ['46', 'Food Stamp Program']];
 const AK_SECTIONS_PER_CHAPTER = 15;
+
+/** Anchorage, on its own stream like Alaska. Two codes: the Municipal Code and
+ * the Code of Regulations, whose numbers carry an R ("R21.20.001"). */
+const ANC_SEED = 61_1975;
+const ANC_TITLES: Array<{ code: 'AMC' | 'AMCR'; number: string; name: string; chapters: Array<[string, string]> }> = [
+  { code: 'AMC', number: '21', name: 'Land Use Planning', chapters: [['21.05', 'Use Regulations'], ['21.07', 'Development and Design Standards']] },
+  { code: 'AMCR', number: 'R21', name: 'Planning and Zoning', chapters: [['R21.20', 'Drainage Design Criteria']] },
+];
+const ANC_SECTIONS_PER_CHAPTER = 8;
 
 function makeContent(rng: Rng, topic: string, planted: string[]): string {
   return `${topic}.\n\n${sectionContent(rng, planted)}`;
@@ -324,7 +334,62 @@ export function buildRegulatoryDocuments(rng: Rng, createdAt: Date): DocumentTre
   }
   all.push(...ak.titles, ...ak.parts, ...ak.chapters, ...ak.sections);
 
-  return { all, ny, nj, nyc, ak };
+  // ---- Anchorage (ids from 300000): title > chapter > section --------------
+  const anc: DocumentTree['anc'] = { titles: [], chapters: [], sections: [] };
+  const ancRng = new Rng(ANC_SEED);
+  const ancUrl = `https://regulations.example.test/regulations/anchorage`;
+  const plain = (n: string) => n.replace(/^R/, '');
+  let ancId = 300000;
+  let ancSource = 0;
+  for (const t of ANC_TITLES) {
+    const titleFields = { amcCode: t.code, amcTitle: t.number, amcTitleName: t.name };
+    const title: SeedDocument = {
+      ...base, id: ancId++, sourceIndex: ancSource++, jurisdiction: 'ANC',
+      title: `Title ${t.number} - ${t.name}`, hierarchyLevel: 'title', hierarchyPath: `${t.code} Title ${t.number}`,
+      parentId: null, ...titleFields,
+      citation: `${t.code} Title ${plain(t.number)}`, levelIdentifier: t.number, shortTitle: t.name,
+      url: `${ancUrl}/${t.code.toLowerCase()}/title-${t.number}`,
+      content: `Title ${t.number} of the Anchorage ${t.code === 'AMC' ? 'Municipal Code' : 'Municipal Code of Regulations'}: ${t.name}.`,
+    };
+    anc.titles.push(title);
+    for (const [chapterNumber, chapterName] of t.chapters) {
+      const chapter: SeedDocument = {
+        ...base, id: ancId++, sourceIndex: ancSource++, jurisdiction: 'ANC',
+        title: `Chapter ${chapterNumber} - ${chapterName}`, hierarchyLevel: 'chapter',
+        hierarchyPath: `${title.hierarchyPath} > Chapter ${chapterNumber}`, parentId: title.id,
+        ...titleFields, amcChapter: chapterNumber, amcChapterName: chapterName,
+        citation: `${t.code} ${plain(chapterNumber)}`, levelIdentifier: chapterNumber, shortTitle: chapterName,
+        url: `${ancUrl}/${t.code.toLowerCase()}/chapter-${chapterNumber}`,
+        content: `Chapter ${chapterNumber}: ${chapterName}.`,
+      };
+      anc.chapters.push(chapter);
+      for (let s = 1; s <= ANC_SECTIONS_PER_CHAPTER; s++) {
+        // Sections are "title.chapter.NNN", numbered in tens: 21.05.010, 21.05.020, ...
+        const sectionNumber = `${chapterNumber}.${String(s * 10).padStart(3, '0')}`;
+        const citation = `${t.code} ${plain(sectionNumber)}`;
+        const topic = SECTION_TOPICS[(s * 5 + anc.sections.length) % SECTION_TOPICS.length];
+        anc.sections.push({
+          ...base, id: ancId++, sourceIndex: ancSource++, jurisdiction: 'ANC',
+          title: `${citation} - ${topic}`, hierarchyLevel: 'section',
+          hierarchyPath: `${chapter.hierarchyPath} > ${citation}`, parentId: chapter.id,
+          ...titleFields, amcChapter: chapterNumber, amcChapterName: chapterName,
+          amcSection: sectionNumber, amcSectionName: topic,
+          citation, levelIdentifier: sectionNumber, shortTitle: topic,
+          url: `${ancUrl}/${t.code.toLowerCase()}/${sectionNumber}`,
+          content: makeContent(ancRng, topic, []),
+          summary: summary(ancRng, topic),
+          sectionType: SECTION_TYPES[anc.sections.length % SECTION_TYPES.length],
+          keywords: [topic.toLowerCase()],
+          appliesTo: ['property owners'],
+          hasForm: false,
+          hasIbr: false,
+        });
+      }
+    }
+  }
+  all.push(...anc.titles, ...anc.chapters, ...anc.sections);
+
+  return { all, ny, nj, nyc, ak, anc };
 }
 
 /**

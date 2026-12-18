@@ -19,6 +19,10 @@ export interface BarrierIssueWithContext extends BarrierIssue {
     nycrrSection: string | null;
     aacTitle: string | null;
     aacSection: string | null;
+    amcCode: string | null;
+    amcTitle: string | null;
+    amcChapter: string | null;
+    amcSection: string | null;
     url: string | null;
     summary: string | null;
     sectionType: string | null;
@@ -185,7 +189,7 @@ export interface BurdenFilterOptions {
 /**
  * The "part" unit used by the barrier part filter, per jurisdiction: the level a
  * citation names between title and section. NJ uses njac_part, AK uses aac_chapter
- * ("7 AAC 46"), and NY/NYC use nycrr_part.
+ * ("7 AAC 46"), ANC uses amc_chapter ("AMC 21.05"), and NY/NYC use nycrr_part.
  */
 function partColumns(jurisdiction: string | undefined) {
   switch (jurisdiction?.toUpperCase()) {
@@ -193,6 +197,8 @@ function partColumns(jurisdiction: string | undefined) {
       return { part: regulatoryDocuments.njacPart, partName: regulatoryDocuments.njacPartName };
     case 'AK':
       return { part: regulatoryDocuments.aacChapter, partName: regulatoryDocuments.aacChapterName };
+    case 'ANC':
+      return { part: regulatoryDocuments.amcChapter, partName: regulatoryDocuments.amcChapterName };
     default:
       return { part: regulatoryDocuments.nycrrPart, partName: regulatoryDocuments.nycrrPartName };
   }
@@ -968,6 +974,10 @@ export class BarrierRepository extends BaseRepository {
       regulationNycrrSection: regulatoryDocuments.nycrrSection,
       regulationAacTitle: regulatoryDocuments.aacTitle,
       regulationAacSection: regulatoryDocuments.aacSection,
+      regulationAmcCode: regulatoryDocuments.amcCode,
+      regulationAmcTitle: regulatoryDocuments.amcTitle,
+      regulationAmcChapter: regulatoryDocuments.amcChapter,
+      regulationAmcSection: regulatoryDocuments.amcSection,
       regulationUrl: regulatoryDocuments.url,
       regulationSummary: regulatoryDocuments.summary,
       regulationSectionType: regulatoryDocuments.sectionType,
@@ -1086,6 +1096,10 @@ export class BarrierRepository extends BaseRepository {
     regulationNycrrSection: string | null;
     regulationAacTitle: string | null;
     regulationAacSection: string | null;
+    regulationAmcCode: string | null;
+    regulationAmcTitle: string | null;
+    regulationAmcChapter: string | null;
+    regulationAmcSection: string | null;
     regulationUrl: string | null;
     regulationSummary: string | null;
     regulationSectionType: string | null;
@@ -1148,6 +1162,10 @@ export class BarrierRepository extends BaseRepository {
             nycrrSection: row.regulationNycrrSection,
             aacTitle: row.regulationAacTitle,
             aacSection: row.regulationAacSection,
+            amcCode: row.regulationAmcCode,
+            amcTitle: row.regulationAmcTitle,
+            amcChapter: row.regulationAmcChapter,
+            amcSection: row.regulationAmcSection,
             url: row.regulationUrl,
             summary: row.regulationSummary,
             sectionType: row.regulationSectionType,

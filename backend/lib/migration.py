@@ -62,6 +62,17 @@ def get_jurisdiction_config(jurisdiction: str) -> dict:
                 "aac_section", "aac_section_name",
             ]
         }
+    elif jurisdiction == "ANC":
+        return {
+            "prefix": "amc",
+            "fields": [
+                "amc_code",
+                "amc_title", "amc_title_name",
+                "amc_chapter", "amc_chapter_name",
+                "amc_article", "amc_article_name",
+                "amc_section", "amc_section_name",
+            ]
+        }
     else:
         raise ValueError(f"Unknown jurisdiction: {jurisdiction}")
 
@@ -77,7 +88,7 @@ def migrate_regulations_to_db(jurisdiction: str, regulations: list = None, reg_d
     This preserves existing IDs by matching on (jurisdiction, source_index, type).
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', 'AK', or 'ANC')
         regulations: List of regulation dicts (from scraper or JSON files)
         reg_dir: Optional directory to load from JSON files instead
 
@@ -203,7 +214,7 @@ def populate_parent_ids(jurisdiction: str, regulations: list = None, reg_dir: Pa
     Populate parent_id for regulations by converting parent_source_index to parent_id.
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', 'AK', or 'ANC')
         regulations: List of regulation dicts with parent_source_index
         reg_dir: Optional directory to load parent mappings from JSON files
     """
@@ -280,7 +291,7 @@ def cleanup_stale_documents(jurisdiction: str, valid_source_indices: set = None,
     Remove documents from DB that aren't in current data.
 
     Args:
-        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', or 'AK')
+        jurisdiction: Jurisdiction code ('NY', 'NJ', 'NYC', 'AK', or 'ANC')
         valid_source_indices: Set of valid source_index values
         reg_dir: Optional directory to load valid indices from JSON files
     """

@@ -171,6 +171,26 @@ describe('seed fixtures', () => {
     expect(akDocs.every((d) => d.nycrrTitle == null && d.njacTitle == null && d.rcnyTitle == null)).toBe(true);
   });
 
+  it('builds the Anchorage tree for both codes, with AMC and AMCR citations', () => {
+    const { titles, chapters, sections } = f.tree.anc;
+    expect(titles.map((t) => t.amcCode)).toEqual(['AMC', 'AMCR']);
+    const titleById = new Map(titles.map((t) => [t.id, t]));
+    const chapterById = new Map(chapters.map((c) => [c.id, c]));
+    expect(chapters.every((c) => titleById.get(c.parentId!)?.amcCode === c.amcCode)).toBe(true);
+    for (const s of sections) {
+      const chapter = chapterById.get(s.parentId!);
+      expect(chapter).toBeDefined();
+      expect(s.amcSection).toMatch(new RegExp(`^${chapter!.amcChapter}\\.\\d{3}$`));
+      // The Code of Regulations keeps its R in the columns but not in the citation.
+      expect(s.citation).toBe(`${s.amcCode} ${s.amcSection!.replace(/^R/, '')}`);
+      expect(s.url).toContain('/regulations/anchorage/');
+    }
+    expect(sections.some((s) => s.citation === 'AMCR 21.20.010')).toBe(true);
+    const ancDocs = f.regulatoryDocuments.filter((d) => d.jurisdiction === 'ANC');
+    expect(ancDocs).toHaveLength(titles.length + chapters.length + sections.length);
+    expect(ancDocs.every((d) => d.nycrrTitle == null && d.njacTitle == null && d.aacTitle == null)).toBe(true);
+  });
+
   it('seeds Alaska agencies, guidance and fines', () => {
     const akAgencies = f.agencies.filter((a) => a.jurisdiction === 'AK');
     expect(akAgencies.length).toBeGreaterThan(0);

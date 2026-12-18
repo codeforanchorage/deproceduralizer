@@ -105,6 +105,9 @@ Each jurisdiction has a unique accent, background, and border color for visual d
 | `--color-state-ak-accent` | `#6d28d9` | Alaska accent |
 | `--color-state-ak-bg` | `rgba(109, 40, 217, 0.05)` | Alaska background tint |
 | `--color-state-ak-border` | `rgba(109, 40, 217, 0.15)` | Alaska border tint |
+| `--color-state-anc-accent` | `#0e7490` | Anchorage accent |
+| `--color-state-anc-bg` | `rgba(14, 116, 144, 0.05)` | Anchorage background tint |
+| `--color-state-anc-border` | `rgba(14, 116, 144, 0.15)` | Anchorage border tint |
 
 A new jurisdiction needs all three tokens, a `JURISDICTION_CONFIG` entry in `types/state.ts`, and entries in the `Record<JurisdictionCode, …>` maps in `HomeHero` and `StateCard` (the compiler flags the last two). Pick an accent that is not close to an existing one and has at least 4.5:1 contrast on white.
 
@@ -2200,6 +2203,7 @@ Citation formatting utilities by jurisdiction:
 | `njac.ts` | NJAC (NJ) citation formatting |
 | `rcny.ts` | RCNY (NYC) citation formatting |
 | `aac.ts` | AAC (Alaska) citation formatting: `7 AAC 46.021` |
+| `amc.ts` | AMC / AMCR (Anchorage) citation formatting: `AMC 21.05.010`, `AMCR 21.20.001` (the stored `R` prefix is dropped) |
 | `citations.ts` | `formatStateCitation(jurisdiction, fields)` picks the formatter; components call this, not the per-code formatters |
 
 ### Jurisdiction in the URL (`lib/utils/jurisdiction-path.ts`)
@@ -2367,6 +2371,8 @@ import { RegulationMetadata } from '@/components/regulations';
 // Compact layout for modals
 <RegulationMetadata regulation={regulation} layout="compact" />
 ```
+
+In the grid layout, an "Attachments" list of PDF links appears under "View Original" when the document's Notes hold `Attachment: <name> (<url>)` lines (Anchorage use tables, exhibits and maps). `extractAttachments` in `lib/utils/attachments.ts` reads them and returns eCode360 links only.
 
 ### RegulationSummary
 
@@ -2901,6 +2907,7 @@ apps/web/src/
 │   │   └── values.ts            # Shared value constants
 │   ├── formatters/
 │   │   ├── aac.ts               # AAC (Alaska) citation formatting
+│   │   ├── amc.ts               # AMC / AMCR (Anchorage) citation formatting
 │   │   ├── citations.ts         # Generic citation formatting
 │   │   ├── njac.ts              # NJAC citation formatting
 │   │   ├── nycrr.ts             # NYCRR citation formatting
@@ -2911,6 +2918,7 @@ apps/web/src/
 │   ├── charts/                  # Chart type definitions
 │   │   └── types.ts
 │   └── utils/
+│       ├── attachments.ts       # Attachment links from a document's Notes
 │       ├── expandContext.ts     # Context expansion utility
 │       ├── highlight.tsx        # Text highlighting utility
 │       ├── sanitize-snippet.ts  # HTML snippet sanitization

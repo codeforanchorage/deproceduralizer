@@ -1,6 +1,6 @@
 import { eq, and, desc, asc, sql, count, or, isNull, isNotNull, ne, gte, lt, like, notInArray, inArray, type SQL } from 'drizzle-orm';
 import { BaseRepository } from './base.repository';
-import { normalizeJurisdiction } from '../schema/constants';
+import { formatAmcCitation, normalizeJurisdiction } from '../schema/constants';
 import { complianceIssues, ComplianceIssue, IssueType } from '../schema/compliance-issues';
 import { regulatoryDocuments } from '../schema/regulatory-documents';
 import { guidanceDocuments } from '../schema/guidance-documents';
@@ -119,6 +119,10 @@ export interface ComplianceIssueWithContext extends ComplianceIssue {
     njacSubchapter: string | null;
     aacTitle?: string | null;
     aacSection?: string | null;
+    amcCode?: string | null;
+    amcTitle?: string | null;
+    amcChapter?: string | null;
+    amcSection?: string | null;
     url: string | null;
     // Summary metadata
     summary: string | null;
@@ -425,6 +429,10 @@ const issueListSelectColumns = {
   regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
   regulationAacTitle: regulatoryDocuments.aacTitle,
   regulationAacSection: regulatoryDocuments.aacSection,
+  regulationAmcCode: regulatoryDocuments.amcCode,
+  regulationAmcTitle: regulatoryDocuments.amcTitle,
+  regulationAmcChapter: regulatoryDocuments.amcChapter,
+  regulationAmcSection: regulatoryDocuments.amcSection,
   regulationUrl: regulatoryDocuments.url,
   regulationSummary: regulatoryDocuments.summary,
   regulationSectionType: regulatoryDocuments.sectionType,
@@ -508,6 +516,10 @@ function mapRowToIssue(
     regulationNjacSubchapter: string | null;
     regulationAacTitle?: string | null;
     regulationAacSection?: string | null;
+    regulationAmcCode?: string | null;
+    regulationAmcTitle?: string | null;
+    regulationAmcChapter?: string | null;
+    regulationAmcSection?: string | null;
     regulationUrl: string | null;
     regulationSummary: string | null;
     regulationSectionType: string | null;
@@ -593,6 +605,10 @@ function mapRowToIssue(
       njacSubchapter: row.regulationNjacSubchapter,
       aacTitle: row.regulationAacTitle,
       aacSection: row.regulationAacSection,
+      amcCode: row.regulationAmcCode,
+      amcTitle: row.regulationAmcTitle,
+      amcChapter: row.regulationAmcChapter,
+      amcSection: row.regulationAmcSection,
       url: row.regulationUrl,
       summary: row.regulationSummary,
       sectionType: row.regulationSectionType,
@@ -1132,6 +1148,10 @@ export interface AnalysisListRawRow {
   docNjacSubchapter: string | null;
   docAacTitle?: string | null;
   docAacSection?: string | null;
+  docAmcCode?: string | null;
+  docAmcTitle?: string | null;
+  docAmcChapter?: string | null;
+  docAmcSection?: string | null;
   docNycrrTitle: number | null;       // integer in schema
   docNycrrPart: string | null;
   docNycrrSection: string | null;
@@ -1150,6 +1170,8 @@ export function mapAnalysisListRow(row: AnalysisListRawRow): AnalysisListItem {
     citation = `${row.docNycrrTitle} NYCRR ${row.docNycrrPart || ''}${row.docNycrrSection ? `.${row.docNycrrSection}` : ''}`;
   } else if (row.docAacTitle) {
     citation = `${row.docAacTitle} AAC ${row.docAacSection || ''}`.trim();
+  } else if (row.docAmcTitle) {
+    citation = formatAmcCitation(row.docAmcCode, row.docAmcTitle, row.docAmcChapter, row.docAmcSection);
   }
 
   return {
@@ -2244,7 +2266,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
         // Get top 5 sections by count for random selection — needs analyses join
         const sectionGroups = await this.db
           .select({
-            section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`,
+            section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`,
             count: sql<number>`count(*)::int`,
           })
           .from(complianceIssues)
@@ -2254,7 +2276,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
             eq(complianceIssues.analysisId, complianceIssueAnalyses.id)
           )
           .where(and(...baseConditions))
-          .groupBy(sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`)
+          .groupBy(sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`)
           .orderBy(desc(sql`count(*)`))
           .limit(5);
 
@@ -2285,7 +2307,8 @@ export class ComplianceIssuesRepository extends BaseRepository {
           or(
             eq(regulatoryDocuments.njacTitle, selectedFocus.section),
             sql`${regulatoryDocuments.nycrrTitle}::text = ${selectedFocus.section}`,
-            eq(regulatoryDocuments.aacTitle, selectedFocus.section)
+            eq(regulatoryDocuments.aacTitle, selectedFocus.section),
+            eq(regulatoryDocuments.amcTitle, selectedFocus.section)
           )!
         );
       }
@@ -2306,7 +2329,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
         let combinedGroups = await this.db
           .select({
             issueType: complianceIssues.issueType,
-            section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`,
+            section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`,
             count: sql<number>`count(*)::int`,
           })
           .from(complianceIssues)
@@ -2318,7 +2341,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
           .where(and(...groupSelectionConditions))
           .groupBy(
             complianceIssues.issueType,
-            sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`
+            sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`
           )
           .orderBy(desc(sql`count(*)`))
           .limit(5);
@@ -2328,7 +2351,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
           combinedGroups = await this.db
             .select({
               issueType: complianceIssues.issueType,
-              section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`,
+              section: sql<string>`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`,
               count: sql<number>`count(*)::int`,
             })
             .from(complianceIssues)
@@ -2340,7 +2363,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
             .where(and(...baseConditions))
             .groupBy(
               complianceIssues.issueType,
-              sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle})`
+              sql`COALESCE(${regulatoryDocuments.njacTitle}, ${regulatoryDocuments.nycrrTitle}::text, ${regulatoryDocuments.aacTitle}, ${regulatoryDocuments.amcTitle})`
             )
             .orderBy(desc(sql`count(*)`))
             .limit(5);
@@ -2379,7 +2402,8 @@ export class ComplianceIssuesRepository extends BaseRepository {
           or(
             eq(regulatoryDocuments.njacTitle, selectedFocus.section),
             sql`${regulatoryDocuments.nycrrTitle}::text = ${selectedFocus.section}`,
-            eq(regulatoryDocuments.aacTitle, selectedFocus.section)
+            eq(regulatoryDocuments.aacTitle, selectedFocus.section),
+            eq(regulatoryDocuments.amcTitle, selectedFocus.section)
           )!
         );
       }
@@ -2677,6 +2701,10 @@ export class ComplianceIssuesRepository extends BaseRepository {
         docNjacSubchapter: regulatoryDocuments.njacSubchapter,
         docAacTitle: regulatoryDocuments.aacTitle,
         docAacSection: regulatoryDocuments.aacSection,
+        docAmcCode: regulatoryDocuments.amcCode,
+        docAmcTitle: regulatoryDocuments.amcTitle,
+        docAmcChapter: regulatoryDocuments.amcChapter,
+        docAmcSection: regulatoryDocuments.amcSection,
         docNycrrTitle: regulatoryDocuments.nycrrTitle,
         docNycrrPart: regulatoryDocuments.nycrrPart,
         docNycrrSection: regulatoryDocuments.nycrrSection,
@@ -2711,6 +2739,8 @@ export class ComplianceIssuesRepository extends BaseRepository {
       citation = `${row.docNycrrTitle} NYCRR Part ${row.docNycrrPart || ''}${row.docNycrrSection ? ` § ${row.docNycrrSection}` : ''}`;
     } else if (row.docAacTitle) {
       citation = `${row.docAacTitle} AAC ${row.docAacSection || ''}`.trim();
+    } else if (row.docAmcTitle) {
+      citation = formatAmcCitation(row.docAmcCode, row.docAmcTitle, row.docAmcChapter, row.docAmcSection);
     }
 
     return {
@@ -2878,6 +2908,10 @@ export class ComplianceIssuesRepository extends BaseRepository {
         docNjacSubchapter: regulatoryDocuments.njacSubchapter,
         docAacTitle: regulatoryDocuments.aacTitle,
         docAacSection: regulatoryDocuments.aacSection,
+        docAmcCode: regulatoryDocuments.amcCode,
+        docAmcTitle: regulatoryDocuments.amcTitle,
+        docAmcChapter: regulatoryDocuments.amcChapter,
+        docAmcSection: regulatoryDocuments.amcSection,
         docNycrrTitle: regulatoryDocuments.nycrrTitle,
         docNycrrPart: regulatoryDocuments.nycrrPart,
         docNycrrSection: regulatoryDocuments.nycrrSection,
@@ -2928,6 +2962,10 @@ export class ComplianceIssuesRepository extends BaseRepository {
         docNjacSubchapter: regulatoryDocuments.njacSubchapter,
         docAacTitle: regulatoryDocuments.aacTitle,
         docAacSection: regulatoryDocuments.aacSection,
+        docAmcCode: regulatoryDocuments.amcCode,
+        docAmcTitle: regulatoryDocuments.amcTitle,
+        docAmcChapter: regulatoryDocuments.amcChapter,
+        docAmcSection: regulatoryDocuments.amcSection,
         docNycrrPart: regulatoryDocuments.nycrrPart,
         docNycrrSection: regulatoryDocuments.nycrrSection,
         docUrl: regulatoryDocuments.url,
@@ -2956,6 +2994,8 @@ export class ComplianceIssuesRepository extends BaseRepository {
           citation = `${row.docNycrrTitle} NYCRR ${row.docNycrrPart || ''}${row.docNycrrSection ? `.${row.docNycrrSection}` : ''}`;
         } else if (row.docAacTitle) {
           citation = `${row.docAacTitle} AAC ${row.docAacSection || ''}`.trim();
+        } else if (row.docAmcTitle) {
+          citation = formatAmcCitation(row.docAmcCode, row.docAmcTitle, row.docAmcChapter, row.docAmcSection);
         }
       }
 
@@ -2967,6 +3007,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
         nycrrTitle: row.docNycrrTitle,
         njacTitle: row.docNjacTitle,
         aacTitle: row.docAacTitle,
+        amcTitle: row.docAmcTitle,
         argumentAgainstRegulation: row.argumentAgainstRegulation,
         verbatimRequirements: row.verbatimRequirements,
         finalSeverity: row.finalSeverity,
@@ -3014,6 +3055,10 @@ export class ComplianceIssuesRepository extends BaseRepository {
         docNjacSubchapter: regulatoryDocuments.njacSubchapter,
         docAacTitle: regulatoryDocuments.aacTitle,
         docAacSection: regulatoryDocuments.aacSection,
+        docAmcCode: regulatoryDocuments.amcCode,
+        docAmcTitle: regulatoryDocuments.amcTitle,
+        docAmcChapter: regulatoryDocuments.amcChapter,
+        docAmcSection: regulatoryDocuments.amcSection,
         docNycrrPart: regulatoryDocuments.nycrrPart,
         docNycrrSection: regulatoryDocuments.nycrrSection,
         // Analysis core
@@ -3082,6 +3127,8 @@ export class ComplianceIssuesRepository extends BaseRepository {
           citation = `${row.docNycrrTitle} NYCRR ${row.docNycrrPart || ''}${row.docNycrrSection ? `.${row.docNycrrSection}` : ''}`;
         } else if (row.docAacTitle) {
           citation = `${row.docAacTitle} AAC ${row.docAacSection || ''}`.trim();
+        } else if (row.docAmcTitle) {
+          citation = formatAmcCitation(row.docAmcCode, row.docAmcTitle, row.docAmcChapter, row.docAmcSection);
         }
       }
 
@@ -3093,6 +3140,7 @@ export class ComplianceIssuesRepository extends BaseRepository {
         nycrrTitle: row.docNycrrTitle,
         njacTitle: row.docNjacTitle,
         aacTitle: row.docAacTitle,
+        amcTitle: row.docAmcTitle,
         documentId: row.documentId,
         groupedMatchCount: row.groupedMatchCount,
         highestTierCompleted: row.highestTierCompleted,
@@ -4585,6 +4633,7 @@ export interface AnalysisExportRow {
   nycrrTitle: number | null;
   njacTitle: string | null;
   aacTitle?: string | null;
+  amcTitle?: string | null;
   argumentAgainstRegulation: string | null;
   verbatimRequirements: string[] | null;
   finalSeverity: number | null;
@@ -4602,6 +4651,7 @@ export interface ComprehensiveAnalysisExportRow {
   nycrrTitle: number | null;
   njacTitle: string | null;
   aacTitle?: string | null;
+  amcTitle?: string | null;
   documentId: number | null;
   groupedMatchCount: number;
   highestTierCompleted: number | null;

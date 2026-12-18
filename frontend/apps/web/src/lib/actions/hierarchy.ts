@@ -53,6 +53,9 @@ interface AncestorNode {
   aacPart?: string | null;
   aacChapter?: string | null;
   aacArticle?: string | null;
+  amcTitle?: string | null;
+  amcChapter?: string | null;
+  amcArticle?: string | null;
   jurisdiction: string | null;
 }
 
@@ -135,6 +138,9 @@ interface DirectChild {
   aacPart?: string | null;
   aacChapter?: string | null;
   aacArticle?: string | null;
+  amcTitle?: string | null;
+  amcChapter?: string | null;
+  amcArticle?: string | null;
   jurisdiction: string | null;
 }
 

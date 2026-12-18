@@ -27,7 +27,7 @@ export const complianceIssues = pgTable('compliance_issues', {
   // Review and developer fields moved to compliance_issue_analyses in PR 6.3
 
   // Metadata
-  jurisdiction: varchar('jurisdiction', { length: 3 }).notNull(), // 'NY', 'NJ', 'NYC', or 'AK'
+  jurisdiction: varchar('jurisdiction', { length: 3 }).notNull(), // 'NY', 'NJ', 'NYC', 'AK' or 'ANC'
   createdAt: timestamp('created_at').defaultNow(),
 
   runId: varchar('run_id', { length: 32 }),

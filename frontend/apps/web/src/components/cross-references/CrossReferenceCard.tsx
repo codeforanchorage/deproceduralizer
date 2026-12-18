@@ -16,9 +16,11 @@ const REF_TYPE_LABELS: Record<string, { label: string; variant: 'default' | 'inf
   nycrr: { label: 'NYCRR', variant: 'info' },
   njac: { label: 'NJAC', variant: 'info' },
   aac: { label: 'AAC', variant: 'info' },
+  amc: { label: 'AMC', variant: 'info' },
   ny_short_form: { label: 'Short-form', variant: 'default' },
   same_section: { label: 'Internal', variant: 'default' },
   ak_statute: { label: 'Statute', variant: 'info' },
+  anc_charter: { label: 'Charter', variant: 'info' },
 };
 
 interface CrossReferenceCardProps {

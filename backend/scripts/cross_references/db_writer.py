@@ -133,7 +133,8 @@ def write_to_database(
 
             # target_jurisdiction: where the cited document lives (an RCNY rule can
             # cite NYCRR). A same-section ref has no target row; it stays in its own
-            # jurisdiction.
+            # jurisdiction. A statute ref names its jurisdiction by its type: an
+            # Anchorage ordinance can cite the Alaska Statutes.
             cur.execute(
                 """
                 UPDATE cross_references cr
@@ -149,9 +150,22 @@ def write_to_database(
                 UPDATE cross_references
                 SET target_jurisdiction = source_jurisdiction
                 WHERE source_document_id = ANY(%s)
-                  AND ref_type IN ('same_section', 'ak_statute')
+                  AND ref_type = 'same_section'
                   AND is_resolved = TRUE
                   AND target_document_id IS NULL
+                """,
+                (all_source_ids,)
+            )
+            cur.execute(
+                """
+                UPDATE cross_references
+                SET target_jurisdiction = CASE ref_type
+                    WHEN 'ak_statute' THEN 'AK'
+                    WHEN 'anc_charter' THEN 'ANC'
+                END
+                WHERE source_document_id = ANY(%s)
+                  AND ref_type IN ('ak_statute', 'anc_charter')
+                  AND is_resolved = TRUE
                 """,
                 (all_source_ids,)
             )
@@ -207,10 +221,10 @@ def _get_resolution_notes(ref: Any) -> str:
         # Same-section refs are "resolved" to themselves (no target_document_id needed)
         return None
 
-    if ref_type in ('nycrr', 'njac', 'aac'):
+    if ref_type in ('nycrr', 'njac', 'aac', 'amc'):
         return f"Target section not found in database: {ref.normalized_citation}"
 
-    if ref_type == 'ak_statute':
+    if ref_type in ('ak_statute', 'anc_charter'):
         return f"Statute not found in database: {ref.normalized_citation}"
 
     if ref_type == 'ny_short_form':

@@ -56,6 +56,10 @@ interface RawBarrierRow {
   reg_nycrr_section: string | null;
   reg_aac_title: string | null;
   reg_aac_section: string | null;
+  reg_amc_code: string | null;
+  reg_amc_title: string | null;
+  reg_amc_chapter: string | null;
+  reg_amc_section: string | null;
   reg_url: string | null;
   reg_summary: string | null;
   reg_section_type: string | null;
@@ -114,6 +118,10 @@ function mapRawRow(row: RawBarrierRow): BarrierIssueWithContext {
       nycrrSection: row.reg_nycrr_section,
       aacTitle: row.reg_aac_title,
       aacSection: row.reg_aac_section,
+      amcCode: row.reg_amc_code,
+      amcTitle: row.reg_amc_title,
+      amcChapter: row.reg_amc_chapter,
+      amcSection: row.reg_amc_section,
       url: row.reg_url,
       summary: row.reg_summary,
       sectionType: row.reg_section_type,
@@ -529,6 +537,8 @@ async function queryStrategyPaginated(
       rd.id AS reg_id, rd.title AS reg_title, rd.nycrr_title AS reg_nycrr_title,
       rd.nycrr_part AS reg_nycrr_part, rd.nycrr_section AS reg_nycrr_section,
       rd.aac_title AS reg_aac_title, rd.aac_section AS reg_aac_section,
+      rd.amc_code AS reg_amc_code, rd.amc_title AS reg_amc_title,
+      rd.amc_chapter AS reg_amc_chapter, rd.amc_section AS reg_amc_section,
       rd.url AS reg_url, rd.summary AS reg_summary, rd.section_type AS reg_section_type,
       rd.has_form AS reg_has_form, rd.has_ibr AS reg_has_ibr,
       gd.id AS guid_id, gd.title AS guid_title, gd.agency AS guid_agency,

@@ -27,12 +27,14 @@ function refTypeBadgeVariant(refType: string): 'default' | 'info' | 'warning' | 
     case 'nycrr':
     case 'njac':
     case 'aac':
+    case 'amc':
       return 'info';
     case 'form':
       return 'warning';
     case 'ssl':
     case 'ny_statute':
     case 'ak_statute':
+    case 'anc_charter':
       return 'success';
     default:
       return 'default';

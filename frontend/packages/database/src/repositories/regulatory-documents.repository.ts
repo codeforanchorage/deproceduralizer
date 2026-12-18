@@ -38,6 +38,11 @@ export interface HierarchyNode {
   aacChapter: string | null;
   aacArticle: string | null;
   aacSection: string | null;
+  amcCode: string | null;
+  amcTitle: string | null;
+  amcChapter: string | null;
+  amcArticle: string | null;
+  amcSection: string | null;
   njacSection: string | null;
   jurisdiction: string | null;
   // Aggregated data
@@ -179,6 +184,15 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         aacArticleName: regulatoryDocuments.aacArticleName,
         aacSection: regulatoryDocuments.aacSection,
         aacSectionName: regulatoryDocuments.aacSectionName,
+        amcCode: regulatoryDocuments.amcCode,
+        amcTitle: regulatoryDocuments.amcTitle,
+        amcTitleName: regulatoryDocuments.amcTitleName,
+        amcChapter: regulatoryDocuments.amcChapter,
+        amcChapterName: regulatoryDocuments.amcChapterName,
+        amcArticle: regulatoryDocuments.amcArticle,
+        amcArticleName: regulatoryDocuments.amcArticleName,
+        amcSection: regulatoryDocuments.amcSection,
+        amcSectionName: regulatoryDocuments.amcSectionName,
         // Display-optimized fields
         shortTitle: regulatoryDocuments.shortTitle,
         levelIdentifier: regulatoryDocuments.levelIdentifier,
@@ -245,11 +259,14 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
     const direction = sortOrder === 'asc' ? asc : desc;
     // Titles sort as a reader expects: the code's titles first, then by the text
     // before the first number and by that number as a number, so "Title 9" comes
-    // before "Title 10" and "7 AAC 50.100" before "12 AAC 02.010".
+    // before "Title 10" and "7 AAC 50.100" before "12 AAC 02.010". Anchorage's two
+    // codes are kept apart (AMC before AMCR): the collation ignores the space in
+    // "AMC Title", so the text alone would put AMCR first.
     const sortTerms =
       sortBy === 'title'
         ? [
             asc(sql`(${regulatoryDocuments.hierarchyLevel} IS DISTINCT FROM 'title')`),
+            direction(regulatoryDocuments.amcCode),
             direction(sql`substring(${regulatoryDocuments.title} from '^[^0-9]*')`),
             direction(sql`substring(${regulatoryDocuments.title} from '[0-9]+')::numeric`),
             direction(regulatoryDocuments.title),
@@ -342,6 +359,15 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         aacArticleName: regulatoryDocuments.aacArticleName,
         aacSection: regulatoryDocuments.aacSection,
         aacSectionName: regulatoryDocuments.aacSectionName,
+        amcCode: regulatoryDocuments.amcCode,
+        amcTitle: regulatoryDocuments.amcTitle,
+        amcTitleName: regulatoryDocuments.amcTitleName,
+        amcChapter: regulatoryDocuments.amcChapter,
+        amcChapterName: regulatoryDocuments.amcChapterName,
+        amcArticle: regulatoryDocuments.amcArticle,
+        amcArticleName: regulatoryDocuments.amcArticleName,
+        amcSection: regulatoryDocuments.amcSection,
+        amcSectionName: regulatoryDocuments.amcSectionName,
         // Display-optimized fields
         shortTitle: regulatoryDocuments.shortTitle,
         levelIdentifier: regulatoryDocuments.levelIdentifier,
@@ -463,6 +489,15 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         aacArticleName: regulatoryDocuments.aacArticleName,
         aacSection: regulatoryDocuments.aacSection,
         aacSectionName: regulatoryDocuments.aacSectionName,
+        amcCode: regulatoryDocuments.amcCode,
+        amcTitle: regulatoryDocuments.amcTitle,
+        amcTitleName: regulatoryDocuments.amcTitleName,
+        amcChapter: regulatoryDocuments.amcChapter,
+        amcChapterName: regulatoryDocuments.amcChapterName,
+        amcArticle: regulatoryDocuments.amcArticle,
+        amcArticleName: regulatoryDocuments.amcArticleName,
+        amcSection: regulatoryDocuments.amcSection,
+        amcSectionName: regulatoryDocuments.amcSectionName,
         // Display-optimized fields
         shortTitle: regulatoryDocuments.shortTitle,
         levelIdentifier: regulatoryDocuments.levelIdentifier,
@@ -569,6 +604,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.njac_section as "njacSection",
         rd.jurisdiction,
         COALESCE(child_stats.has_definitions, false) as "hasDefinitions",
@@ -609,8 +649,10 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         AND rd.jurisdiction = ${jurisdictionUpper}
         ${hasContentFilters ? sql`AND (child_stats.matching_child_count > 0 OR descendant_stats.matching_descendant_count > 0)` : sql``}
       ORDER BY
+        -- Anchorage: the Municipal Code's titles before the Code of Regulations' (AMC < AMCR)
+        rd.amc_code NULLS FIRST,
         -- Sort by numeric title, handling alphanumeric NJ titles like "10A"
-        COALESCE(rd.nycrr_title, NULLIF(regexp_replace(COALESCE(rd.njac_title, rd.aac_title), '[^0-9]', '', 'g'), '')::int) NULLS LAST,
+        COALESCE(rd.nycrr_title, NULLIF(regexp_replace(COALESCE(rd.njac_title, rd.aac_title, rd.amc_title), '[^0-9]', '', 'g'), '')::int) NULLS LAST,
         -- Secondary sort by alpha suffix for NJ (e.g., "A" in "10A")
         regexp_replace(rd.njac_title, '[0-9]', '', 'g') NULLS LAST,
         rd.title
@@ -665,6 +707,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.njac_section as "njacSection",
         rd.jurisdiction,
         rd.summary,
@@ -711,10 +758,10 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         descendant_stats.matching_descendant_count > 0
       )` : sql``}
       ORDER BY
-        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
         natural_sort_num(regexp_replace(rd.title, '^[^0-9]*', '', 'g')) NULLS LAST,
         rd.title NULLS LAST
     `);
@@ -756,6 +803,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.njac_section as "njacSection",
         rd.jurisdiction,
         rd.summary,
@@ -780,10 +832,10 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         )
       ${filterClause}
       ORDER BY
-        COALESCE(rd.nycrr_title, natural_sort_num(COALESCE(rd.njac_title, rd.aac_title))) NULLS LAST,
+        COALESCE(rd.nycrr_title, natural_sort_num(COALESCE(rd.njac_title, rd.aac_title, rd.amc_title))) NULLS LAST,
         natural_sort_alpha(rd.njac_title) NULLS LAST,
-        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
         natural_sort_num(regexp_replace(rd.title, '^[^0-9]*', '', 'g')) NULLS LAST,
         rd.title NULLS LAST
       LIMIT 1000
@@ -926,6 +978,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.njac_section as "njacSection",
         rd.jurisdiction,
         rd.summary,
@@ -947,8 +1004,10 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         AND rd.jurisdiction = ${jurisdictionUpper}
         AND rd.parent_id IS NULL
       ORDER BY
+        -- Anchorage: the Municipal Code's titles before the Code of Regulations' (AMC < AMCR)
+        rd.amc_code NULLS FIRST,
         -- Sort by numeric title, handling alphanumeric NJ titles like "10A"
-        COALESCE(rd.nycrr_title, NULLIF(regexp_replace(COALESCE(rd.njac_title, rd.aac_title), '[^0-9]', '', 'g'), '')::int) NULLS LAST,
+        COALESCE(rd.nycrr_title, NULLIF(regexp_replace(COALESCE(rd.njac_title, rd.aac_title, rd.amc_title), '[^0-9]', '', 'g'), '')::int) NULLS LAST,
         -- Secondary sort by alpha suffix for NJ (e.g., "A" in "10A")
         regexp_replace(rd.njac_title, '[0-9]', '', 'g') NULLS LAST,
         rd.title
@@ -984,6 +1043,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.njac_section as "njacSection",
         rd.jurisdiction,
         rd.summary,
@@ -1003,10 +1067,10 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
       FROM regulatory_documents rd
       WHERE rd.parent_id = ${parentId}
       ORDER BY
-        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
         natural_sort_num(regexp_replace(rd.title, '^[^0-9]*', '', 'g')) NULLS LAST,
         rd.title NULLS LAST
     `);
@@ -1037,6 +1101,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
     aacChapter: string | null;
     aacArticle: string | null;
     aacSection: string | null;
+    amcCode: string | null;
+    amcTitle: string | null;
+    amcChapter: string | null;
+    amcArticle: string | null;
+    amcSection: string | null;
     jurisdiction: string | null;
   }[]> {
     const results = await this.db.execute(sql`
@@ -1059,14 +1128,19 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
         rd.aac_chapter as "aacChapter",
         rd.aac_article as "aacArticle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_article as "amcArticle",
+        rd.amc_section as "amcSection",
         rd.jurisdiction
       FROM regulatory_documents rd
       WHERE rd.parent_id = ${parentId}
       ORDER BY
-        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part)) NULLS LAST,
-        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
-        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_part, rd.njac_chapter, rd.aac_chapter, rd.aac_part, rd.amc_chapter)) NULLS LAST,
+        natural_sort_num(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
+        natural_sort_alpha(COALESCE(rd.nycrr_section, rd.njac_subchapter, rd.njac_section, rd.aac_section, rd.aac_article, rd.amc_section, rd.amc_article)) NULLS LAST,
         natural_sort_num(regexp_replace(rd.title, '^[^0-9]*', '', 'g')) NULLS LAST,
         rd.title NULLS LAST
     `);
@@ -1090,6 +1164,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
       aacChapter: string | null;
       aacArticle: string | null;
       aacSection: string | null;
+      amcCode: string | null;
+      amcTitle: string | null;
+      amcChapter: string | null;
+      amcArticle: string | null;
+      amcSection: string | null;
       jurisdiction: string | null;
     }[];
   }
@@ -1117,6 +1196,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
     aacChapter: string | null;
     aacArticle: string | null;
     aacSection: string | null;
+    amcCode: string | null;
+    amcTitle: string | null;
+    amcChapter: string | null;
+    amcArticle: string | null;
+    amcSection: string | null;
     jurisdiction: string | null;
   }[]> {
     // Use a recursive CTE to walk up the parent chain
@@ -1142,6 +1226,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
           rd.aac_chapter as "aacChapter",
           rd.aac_article as "aacArticle",
           rd.aac_section as "aacSection",
+          rd.amc_code as "amcCode",
+          rd.amc_title as "amcTitle",
+          rd.amc_chapter as "amcChapter",
+          rd.amc_article as "amcArticle",
+          rd.amc_section as "amcSection",
           rd.jurisdiction,
           rd.parent_id as "parentId",
           1 as depth
@@ -1170,6 +1259,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
           rd.aac_chapter as "aacChapter",
           rd.aac_article as "aacArticle",
           rd.aac_section as "aacSection",
+          rd.amc_code as "amcCode",
+          rd.amc_title as "amcTitle",
+          rd.amc_chapter as "amcChapter",
+          rd.amc_article as "amcArticle",
+          rd.amc_section as "amcSection",
           rd.jurisdiction,
           rd.parent_id as "parentId",
           a.depth + 1
@@ -1179,7 +1273,7 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
       )
       SELECT id, title, "hierarchyLevel", "shortTitle", summary, "levelIdentifier", "citation",
              "nycrrTitle", "nycrrPart", "nycrrChapter", "njacTitle", "njacChapter", "njacSubchapter",
-             "aacTitle", "aacPart", "aacChapter", "aacArticle", "aacSection", jurisdiction
+             "aacTitle", "aacPart", "aacChapter", "aacArticle", "aacSection", "amcCode", "amcTitle", "amcChapter", "amcArticle", "amcSection", jurisdiction
       FROM ancestors
       ORDER BY depth DESC  -- Root first
     `);
@@ -1203,6 +1297,11 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
       aacChapter: string | null;
       aacArticle: string | null;
       aacSection: string | null;
+      amcCode: string | null;
+      amcTitle: string | null;
+      amcChapter: string | null;
+      amcArticle: string | null;
+      amcSection: string | null;
       jurisdiction: string | null;
     }[];
   }
@@ -1278,16 +1377,17 @@ export class RegulatoryDocumentsRepository extends BaseRepository {
    * Get stats for all states at once (for state selector cards)
    */
   async getAllJurisdictionStats(): Promise<Record<JurisdictionCode, DashboardStats>> {
-    const [ny, nj, nyc, ak] = await Promise.all([
+    const [ny, nj, nyc, ak, anc] = await Promise.all([
       this.getDashboardStats('ny'),
       this.getDashboardStats('nj'),
       this.getDashboardStats('nyc'),
       this.getDashboardStats('ak'),
+      this.getDashboardStats('anc'),
     ]);
 
     // Record<JurisdictionCode, ...> makes the compiler reject this literal
     // when a jurisdiction is added to JurisdictionCode but not fetched here.
-    return { ny, nj, nyc, ak };
+    return { ny, nj, nyc, ak, anc };
   }
 
   /**

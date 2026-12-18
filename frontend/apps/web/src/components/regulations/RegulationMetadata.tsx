@@ -1,6 +1,7 @@
 'use client';
 
 import type { RegulationWithAnalysis } from '@deproceduralizer/database';
+import { extractAttachments } from '@/lib/utils/attachments';
 
 interface RegulationMetadataProps {
   regulation: Pick<
@@ -8,6 +9,7 @@ interface RegulationMetadataProps {
     | 'url'
     | 'urlType'
     | 'sourceIndex'
+    | 'content'
   >;
   /** Layout style: 'grid' for full page, 'compact' for modals */
   layout?: 'grid' | 'compact';
@@ -36,6 +38,7 @@ export function RegulationMetadata({
     urlType,
     sourceIndex,
   } = regulation;
+  const attachments = extractAttachments(regulation.content);
 
   if (layout === 'compact') {
     return (
@@ -75,6 +78,26 @@ export function RegulationMetadata({
           View Original
         </a>
       </div>
+      {/* PDFs the source attaches to the title (tables, exhibits, maps) */}
+      {attachments.length > 0 && (
+        <div className="mt-3">
+          <span className="font-semibold text-[var(--color-text-secondary)] text-sm block">Attachments</span>
+          <ul className="space-y-1">
+            {attachments.map((attachment) => (
+              <li key={attachment.url}>
+                <a
+                  href={attachment.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--color-link)] hover:text-[var(--color-link-hover)] hover:underline text-sm"
+                >
+                  {attachment.name} (PDF)
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

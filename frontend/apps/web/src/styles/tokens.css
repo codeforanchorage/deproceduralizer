@@ -81,6 +81,10 @@
   --color-state-ak-accent: #6d28d9;
   --color-state-ak-bg: rgba(109, 40, 217, 0.05);
   --color-state-ak-border: rgba(109, 40, 217, 0.15);
+  /* Anchorage */
+  --color-state-anc-accent: #0e7490;
+  --color-state-anc-bg: rgba(14, 116, 144, 0.05);
+  --color-state-anc-border: rgba(14, 116, 144, 0.15);
 
   /* ========================================
      TYPOGRAPHY TOKENS

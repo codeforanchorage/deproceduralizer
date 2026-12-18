@@ -15,7 +15,7 @@ import logging
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Tuple, Optional
+from typing import Dict, List, Tuple, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,9 @@ class RefType(Enum):
     FORM = "form"                     # Government form numbers like "OCFS-5019", "LDSS-2999"
     SSL = "ssl"                       # Social Services Law like "SSL § 366"
     NY_STATUTE = "ny_statute"         # Other NY statutes (PHL, FCA, Exec Law, etc.)
+    AMC = "amc"                       # Anchorage Municipal Code "AMC 21.05.010" and its
+                                      # Code of Regulations "AMCR 21.20.001"
+    ANC_CHARTER = "anc_charter"       # Anchorage Municipal Charter "Anchorage Charter 4.01"
     # Note: SAME_SECTION captured for validation but filtered from final output
 
 
@@ -1041,6 +1044,9 @@ AK_STATUTE_PATTERN = re.compile(
 def parse_ak_statute_match(match: re.Match) -> Optional[PatternMatch]:
     """Parse an Alaska Statutes match into structured data."""
     title, chapter, section, subsection = match.groups()
+    # The statutes print the title with two digits ("AS 09.45.170"); municipal
+    # code often drops the zero ("AS 9.45.170"). Pad it so both resolve.
+    title = f"{int(title):02d}"
 
     base = f"{title}.{chapter}.{section}" if section else f"{title}.{chapter}"
 
@@ -1061,6 +1067,239 @@ def parse_ak_statute_match(match: re.Match) -> Optional[PatternMatch]:
     )
 
 
+# Alaska Statutes cited in words, as municipal code and some regulations do:
+#   "section 29.35.010 of the Alaska Statutes"
+#   "Alaska Statutes 29.35.010", "Alaska Statute section 29.35.010"
+# Registered before the Anchorage bare-section pattern, which would otherwise
+# read the number as a municipal code section.
+
+AK_STATUTE_LONG_PATTERN = re.compile(
+    r'''
+    (?:
+        (?:[Ss]ections?|§§?)\s*
+        (\d{1,2})\.(\d{2})\.(\d{3})(?!\d)          # (1)(2)(3) title.chapter.section
+        ((?:\([a-zA-Z0-9]{1,4}\))*)                # (4) subsection markers
+        ,?\s+of\s+(?:the\s+)?Alaska\s+Statutes
+    |
+        Alaska\s+Statutes?,?\s+(?:[Ss]ections?\s+|§§?\s*)?
+        (\d{1,2})\.(\d{2})\.(\d{3})(?!\d)          # (5)(6)(7)
+        ((?:\([a-zA-Z0-9]{1,4}\))*)                # (8)
+    )
+    ''',
+    re.VERBOSE
+)
+
+
+def parse_ak_statute_long_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse an Alaska Statutes citation written out in words."""
+    g = match.groups()
+    title, chapter, section, subsection = g[0:4] if g[0] else g[4:8]
+    title = f"{int(title):02d}"
+    return PatternMatch(
+        ref_type=RefType.AK_STATUTE,
+        raw_text=match.group(0),
+        normalized=f"AS {title}.{chapter}.{section}",
+        start=match.start(),
+        end=match.end(),
+        components={
+            'title': title,
+            'chapter': chapter,
+            'section': section,
+            'subsection': subsection or None,
+            'is_chapter_ref': False,
+            'state': 'AK',
+        }
+    )
+
+
+# =============================================================================
+# ANCHORAGE PATTERNS - Municipal Code (AMC), Code of Regulations (AMCR), Charter
+# =============================================================================
+#
+# Anchorage Municipal Code numbers are title.chapter.section, with subsections
+# written straight after the number: "21.05.010", "10.20.041B", "9.28.019B.1".
+# Examples we match anywhere:
+#   "AMC 8.20.050", "AMC section 10.20.041B", "AMC § 10.40.015A"
+#   "AMC Chapter 10.55", "AMC Title 21"
+#   "section 21.25.030B of the Anchorage Municipal Code"
+#   "Anchorage Municipal Code Chapter 21.05"
+#   "AMCR 21.20.001", "AMCR Regulation R21.05", "AMCR § R21.20.001"
+#   "Anchorage Charter section 4.01", "section 5.02 of the Anchorage Municipal Charter"
+# And, only in Anchorage's own text, where nothing else could be meant:
+#   "section 10.50.010", "sections 10.50.010 and 10.50.020", "§ 21.05.010"
+#   "chapter 8.35", "§ R21.20.001", "Regulation R21.20", "Charter section 4.01"
+#
+# We normalize to "AMC 21.05.010", "AMC 21.05", "AMC Title 21",
+# "AMCR 21.20.001", "AMCR 21.20" and "Anchorage Charter 4.01".
+# The Code of Regulations numbers its parts with an R ("R21.20.001"); the R
+# is dropped in the normalized citation, since "AMCR" already says which code.
+
+_AMC_SUB = r'(?:([A-Z](?:\.\d{1,2})?(?:\.[a-z])?)(?![A-Za-z]))?'   # "B", "B.1", "F.3.b"
+_AMC_SECTION = r'(\d{1,2})\.(\d{2})\.(\d{3})(?!\d)' + _AMC_SUB
+_AMC_NUMBER = r'(\d{1,2})\.(\d{2})(?:\.(\d{3}))?(?![\d])' + _AMC_SUB
+_AMC_KEYWORD = r'(?:[Ss]ections?|[Ss]ecs?\.|[Cc]hapters?|§§?)'
+
+AMC_PATTERN = re.compile(
+    r'\bAMC\s*(?:' + _AMC_KEYWORD + r'\s*)?' + _AMC_NUMBER
+)
+
+AMC_TITLE_PATTERN = re.compile(
+    r'\b(AMCR?)\s+[Tt]itle\s+R?(\d{1,2})\b'
+)
+
+AMC_LONG_PATTERN = re.compile(
+    r'(?:' + _AMC_KEYWORD + r'\s*' + _AMC_NUMBER +
+    r',?\s+of\s+the\s+Anchorage\s+Municipal\s+Code(?!\s+of\s+Regulations)'
+    r'|Anchorage\s+Municipal\s+Code(?!\s+of\s+Regulations),?\s+'
+    + _AMC_KEYWORD + r'\s*' + _AMC_NUMBER + r')'
+)
+
+AMCR_PATTERN = re.compile(
+    r'\bAMCR\s*(?:(?:[Rr]egulations?|[Ss]ections?|§§?)\s*)?'
+    r'R?(\d{1,2})\.(\d{2})(?:\.(\d{3}))?(?!\d)' + _AMC_SUB
+)
+
+# Anchorage-only bare forms
+ANC_BARE_SECTION_PATTERN = re.compile(
+    r'(?:\b[Ss]ections?|\b[Ss]ecs?\.|§§?)\s*' + _AMC_SECTION
+)
+ANC_BARE_CHAPTER_PATTERN = re.compile(
+    r'\b[Cc]hapters?\s+(\d{1,2})\.(\d{2})(?![\d.]*\d)'
+)
+ANC_BARE_AMCR_PATTERN = re.compile(
+    r'(?:§§?\s*|\b[Rr]egulations?\s+|\b)R(\d{1,2})\.(\d{2})(?:\.(\d{3}))?(?!\d)' + _AMC_SUB
+)
+
+_CHARTER_NUMBER = r'(\d{1,2}\.\d{2})(?![\d.]*\d)((?:\([a-z0-9]{1,4}\))*)'
+_ANCHORAGE_CHARTER = r'Anchorage\s+(?:Municipal\s+|Home\s+Rule\s+)?Charter'
+ANC_CHARTER_PATTERN = re.compile(
+    r'(?:' + _ANCHORAGE_CHARTER + r',?\s+(?:[Ss]ections?|§§?)\s*' + _CHARTER_NUMBER +
+    r'|(?:[Ss]ections?|§§?)\s*' + _CHARTER_NUMBER + r',?\s+of\s+the\s+' + _ANCHORAGE_CHARTER + r')'
+)
+ANC_BARE_CHARTER_PATTERN = re.compile(
+    r'(?:\b(?:Municipal\s+)?Charter,?\s+(?:[Ss]ections?|§§?)\s*' + _CHARTER_NUMBER +
+    r'|(?:\b[Ss]ections?|§§?)\s*' + _CHARTER_NUMBER + r',?\s+of\s+the\s+(?:Municipal\s+)?Charter)'
+)
+
+# Further numbers of a list: "sections 21.05.010, 21.05.020 and 21.05.030"
+_AMC_LIST_ITEM = re.compile(
+    r'(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|through|to)\s+)'
+    r'(?:§\s*)?R?' + _AMC_SECTION
+)
+
+
+def _first_groups(match: re.Match, size: int) -> tuple:
+    """The groups of whichever alternative matched, for patterns written as A|B."""
+    groups = match.groups()
+    for i in range(0, len(groups), size):
+        if any(groups[i:i + size]):
+            return groups[i:i + size]
+    return groups[:size]
+
+
+def _amc_match(code: str, match: re.Match, title, chapter, section, subsection) -> PatternMatch:
+    base = f"{title}.{chapter}.{section}" if section else f"{title}.{chapter}"
+    return PatternMatch(
+        ref_type=RefType.AMC,
+        raw_text=match.group(0),
+        normalized=f"{code} {base}",
+        start=match.start(),
+        end=match.end(),
+        components={
+            'code': code,
+            'title': title,
+            'chapter': f"{title}.{chapter}",
+            'section': base + (subsection or ''),
+            'section_base': base,
+            'is_chapter_ref': section is None,
+            'state': 'ANC',
+        }
+    )
+
+
+def parse_amc_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse "AMC 21.05.010B" and the long and bare Anchorage Municipal Code forms."""
+    return _amc_match('AMC', match, *_first_groups(match, 4))
+
+
+def parse_anc_bare_chapter_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse "chapter 8.35" in Anchorage text."""
+    title, chapter = match.groups()
+    return _amc_match('AMC', match, title, chapter, None, None)
+
+
+def parse_amcr_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse an Anchorage Municipal Code of Regulations citation."""
+    return _amc_match('AMCR', match, *match.groups())
+
+
+def parse_amc_title_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse "AMC Title 21" / "AMCR Title R21"."""
+    code, title = match.groups()
+    return PatternMatch(
+        ref_type=RefType.AMC,
+        raw_text=match.group(0),
+        normalized=f"{code} Title {title}",
+        start=match.start(),
+        end=match.end(),
+        components={'code': code, 'title': title, 'is_title_ref': True, 'state': 'ANC'},
+    )
+
+
+def parse_anc_charter_match(match: re.Match) -> Optional[PatternMatch]:
+    """Parse an Anchorage Charter section citation."""
+    section, subsection = _first_groups(match, 2)
+    return PatternMatch(
+        ref_type=RefType.ANC_CHARTER,
+        raw_text=match.group(0),
+        normalized=f"Anchorage Charter {section}",
+        start=match.start(),
+        end=match.end(),
+        components={
+            'section': section,
+            'subsection': subsection or None,
+            'state': 'ANC',
+        }
+    )
+
+
+def expand_amc_list(content: str, first: PatternMatch) -> List[PatternMatch]:
+    """
+    The first match plus the further sections of a list that follows it:
+    "AMC 21.05.010, 21.05.020 and 21.05.030" gives three matches. Each further
+    number takes the first match's code (AMC or AMCR).
+    """
+    matches = [first]
+    if first.components.get('is_chapter_ref') or first.components.get('is_title_ref'):
+        return matches
+    pos = first.end
+    while True:
+        item = _AMC_LIST_ITEM.match(content, pos)
+        if not item:
+            return matches
+        title, chapter, section, subsection = item.group(1, 2, 3, 4)
+        number_start = item.start(1)
+        base = f"{title}.{chapter}.{section}"
+        matches.append(PatternMatch(
+            ref_type=RefType.AMC,
+            raw_text=content[number_start:item.end()],
+            normalized=f"{first.components['code']} {base}",
+            start=number_start,
+            end=item.end(),
+            components={
+                'code': first.components['code'],
+                'title': title,
+                'chapter': f"{title}.{chapter}",
+                'section': base + (subsection or ''),
+                'section_base': base,
+                'is_chapter_ref': False,
+                'is_list_item': True,
+                'state': 'ANC',
+            }
+        ))
+        pos = item.end()
+
+
 # =============================================================================
 # PATTERN REGISTRY
 # =============================================================================
@@ -1070,6 +1309,12 @@ PATTERNS: List[Tuple[re.Pattern, callable]] = [
     (NJAC_PATTERN, parse_njac_match),
     (AAC_PATTERN, parse_aac_match),
     (AK_STATUTE_PATTERN, parse_ak_statute_match),
+    (AK_STATUTE_LONG_PATTERN, parse_ak_statute_long_match),
+    (AMC_TITLE_PATTERN, parse_amc_title_match),
+    (AMCR_PATTERN, parse_amcr_match),
+    (AMC_PATTERN, parse_amc_match),
+    (AMC_LONG_PATTERN, parse_amc_match),
+    (ANC_CHARTER_PATTERN, parse_anc_charter_match),
     (GUIDANCE_REF_PATTERN, parse_guidance_ref_match),
     (SSL_PATTERN, parse_ssl_match),
     (NY_STATUTE_PATTERN, parse_ny_statute_match),
@@ -1079,18 +1324,37 @@ PATTERNS: List[Tuple[re.Pattern, callable]] = [
     (SAME_SECTION_PATTERN, parse_same_section_match),
 ]
 
+# Patterns that would misread other jurisdictions' text, run only on documents
+# of the jurisdiction named, after every pattern above.
+JURISDICTION_PATTERNS: Dict[str, List[Tuple[re.Pattern, callable]]] = {
+    'ANC': [
+        (ANC_BARE_CHARTER_PATTERN, parse_anc_charter_match),
+        (ANC_BARE_AMCR_PATTERN, parse_amcr_match),
+        (ANC_BARE_SECTION_PATTERN, parse_amc_match),
+        (ANC_BARE_CHAPTER_PATTERN, parse_anc_bare_chapter_match),
+    ],
+}
 
-def extract_all_matches(content: str) -> List[PatternMatch]:
+
+def extract_all_matches(content: str, jurisdiction: Optional[str] = None) -> List[PatternMatch]:
     """
     Extract all internal references from content.
 
     Returns matches in order of appearance, avoiding overlaps.
-    For NJAC and NYCRR matches, also expands comma/and-separated lists.
+    For NJAC, NYCRR and Anchorage code matches, also expands lists.
+
+    Args:
+        content: The text to search.
+        jurisdiction: The jurisdiction of the document the text comes from.
+            Adds that jurisdiction's JURISDICTION_PATTERNS, such as Anchorage's
+            bare "section 21.05.010"; without it only the patterns that are
+            safe in any text run.
     """
     all_matches: List[PatternMatch] = []
     matched_spans: List[Tuple[int, int]] = []
+    patterns = PATTERNS + JURISDICTION_PATTERNS.get((jurisdiction or '').upper(), [])
 
-    for pattern, parser in PATTERNS:
+    for pattern, parser in patterns:
         for match in pattern.finditer(content):
             # Skip if this span overlaps with an existing match
             start, end = match.span()
@@ -1116,9 +1380,11 @@ def extract_all_matches(content: str) -> List[PatternMatch]:
                         if not exp_overlaps:
                             all_matches.append(exp_match)
                             matched_spans.append((exp_match.start, exp_match.end))
-                # For NYCRR matches, expand semicolon/comma-separated lists
-                elif parsed.ref_type == RefType.NYCRR:
-                    expanded = expand_nycrr_list(content, parsed)
+                # For NYCRR and Anchorage code matches, expand lists
+                elif parsed.ref_type in (RefType.NYCRR, RefType.AMC):
+                    expanded = (expand_nycrr_list(content, parsed)
+                                if parsed.ref_type == RefType.NYCRR
+                                else expand_amc_list(content, parsed))
                     for exp_match in expanded:
                         exp_overlaps = any(
                             not (exp_match.end <= existing_start or exp_match.start >= existing_end)

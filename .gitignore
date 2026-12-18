@@ -20,6 +20,9 @@ ak_statutes_complete.json
 data/ak_scraped_data/
 data/ak_individual_regulations/
 data/ak_law/
+anc_code_complete.json
+anc_charter_complete.json
+data/anc_ecode_cache/
 ny_statutes_complete.json
 rcny_regulations_complete.json
 nyc_health_code_complete.json

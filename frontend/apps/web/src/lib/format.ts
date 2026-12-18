@@ -46,6 +46,10 @@ export interface DisplayTitleDocument {
   aacPart?: string | null;
   aacChapter?: string | null;
   aacArticle?: string | null;
+  // AMC/AMCR fields for containers (Anchorage)
+  amcTitle?: string | null;
+  amcChapter?: string | null;
+  amcArticle?: string | null;
   // Fallback
   title?: string;
   jurisdiction?: string | null;
@@ -117,6 +121,17 @@ function getContainerNumber(doc: DisplayTitleDocument): string | null {
         return doc.aacChapter ?? null;
       case 'article':
         return doc.aacArticle ?? null;
+      default:
+        return null;
+    }
+  } else if (jurisdiction === 'ANC') {
+    switch (level) {
+      case 'title':
+        return doc.amcTitle ?? null;
+      case 'chapter':
+        return doc.amcChapter ?? null;
+      case 'article':
+        return doc.amcArticle ?? null;
       default:
         return null;
     }

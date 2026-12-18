@@ -10,6 +10,7 @@ The `jurisdiction` column appears on most tables and represents a **jurisdiction
 | `NJ` | New Jersey | NJAC columns (`njac_title`, `njac_chapter`, etc.) | NJSA columns (`njsa_title`, `njsa_section`, etc.) |
 | `NYC` | New York City | RCNY columns (`rcny_title`, `rcny_chapter`, `rcny_section`) | NYC Charter + Admin Code (`nyc_doc_type`, `nyc_title`, `nyc_section`, etc.) |
 | `AK` | Alaska | AAC columns (`aac_title`, `aac_part`, `aac_chapter`, `aac_article`, `aac_section`) | Alaska Statutes (`aks_title`, `aks_chapter`, `aks_section`) |
+| `ANC` | Municipality of Anchorage | AMC columns (`amc_code`, `amc_title`, `amc_chapter`, `amc_article`, `amc_section`) | Anchorage Charter (`anc_article`, `anc_section`) |
 
 NYC is a sub-state jurisdiction. Its regulations (RCNY + Health Code) live in `regulatory_documents` with `jurisdiction = 'NYC'`, and its statutes (Charter + Admin Code) live in `statutes` with `jurisdiction = 'NYC'`.
 
@@ -17,10 +18,12 @@ NYC is a sub-state jurisdiction. Its regulations (RCNY + Health Code) live in `r
 
 **Alaska** regulations are the Alaska Administrative Code, cited `7 AAC 46.021` (title, then chapter.section). The hierarchy is title > part > chapter > article > section, where part and article are optional levels. `aac_section` stores `46.021`, so it already carries its chapter; `aac_chapter` stores `46`. Alaska Statutes are cited `AS 47.25.975` (title.chapter.section). In `statutes`, `citation` holds `47.25.975` for a section (title zero-padded: `08.01.010`), `47.25` for a chapter container and `title:47` for a title container; they are loaded by `backend/scripts/ak_statutes.py` from a local snapshot. Added in migration `0089_add_alaska_support.sql`.
 
+**Anchorage** is a sub-state jurisdiction like NYC (migration `0095_add_anchorage_support.sql`). Its regulations are two codes, told apart by `amc_code`: the Anchorage Municipal Code (`AMC`, cited `AMC 21.05.010`) and the Anchorage Municipal Code of Regulations (`AMCR`, cited `AMCR 21.20.001`). The hierarchy is title > chapter > article (optional) > section, and the titles of both codes are top level. AMCR rows keep the publisher's `R` prefix in `amc_title`, `amc_chapter` and `amc_section` (`R21`, `R21.20`, `R21.20.001`) so they never collide with AMC rows; `citation` and the formatters drop it. `amc_section` carries the whole number (`21.05.010`). Title 23 (building code) numbers run deeper (`23.70.708.1`, `23.85.R903.4.2`). `source_index` is the eCode360 node id. The Charter is in `statutes`: article containers have citation `article:IV`, sections have `anc_section` and citation `4.01`, cited "Anchorage Charter 4.01". A section's Notes block can hold `Attachment: <name> (<url>)` lines for PDFs eCode360 attaches to the title; the regulation page shows them as links.
+
 When adding a new jurisdiction, you must:
 1. Add the code to the `JurisdictionCode` type in `constants.ts` and `VALID_JURISDICTIONS`
 2. Add state-specific columns to `regulatory_documents` and/or `statutes`, in a migration and in the Drizzle schema (`regulatory-documents.ts`, `statutes.ts`)
-3. Update CHECK constraints on all tables with a `jurisdiction` column (migration 0089 lists all fourteen: `agencies`, `bookmarks`, `compliance_issue_analyses`, `compliance_issues`, `cross_references` ×3, `regulatory_documents`, `document_notes`, `fines_fees_penalties`, `guidance_documents`, `incorporations_by_reference`, `barrier_analyses`, `statutes`)
+3. Update CHECK constraints on all tables with a `jurisdiction` column (migrations 0089 and 0095 list all fourteen: `agencies`, `bookmarks`, `compliance_issue_analyses`, `compliance_issues`, `cross_references` ×3, `regulatory_documents`, `document_notes`, `fines_fees_penalties`, `guidance_documents`, `incorporations_by_reference`, `barrier_analyses`, `statutes`)
 4. Mirror the migration by hand in the latest `data/db_backup/<timestamp>/schema.sql` and its `sensitive/*.schema.sql` files: `scripts/e2e-db-reset.sh` builds the e2e database from that dump, not from migrations
 5. Add CSS variables in `tokens.css`, a `JURISDICTION_CONFIG` entry in `types/state.ts`, and entries in the `Record<JurisdictionCode, …>` maps in `HomeHero.tsx` and `StateCard.tsx`
 6. Add a formatter in `lib/formatters/` and a branch in `formatStateCitation` in `lib/formatters/citations.ts`, plus the citation fields in `CitationFields`
@@ -64,6 +67,7 @@ Main table with hierarchy. **74 columns** - use `./scripts/db-query.sh describe 
 - NJAC: `njac_title`, `njac_chapter`, `njac_subchapter`, `njac_section`, etc.
 - NJSA: `njsa_title`, `njsa_chapter`, `njsa_section`, `njsa_citation`
 - RCNY: `rcny_title`, `rcny_title_name`, `rcny_chapter`, `rcny_chapter_name`, `rcny_section`, `rcny_section_name`
+- AMC (Anchorage): `amc_code` varchar(10) (`AMC` or `AMCR`), `amc_title`, `amc_chapter`, `amc_article` (varchar(20)), `amc_section` varchar(50), and a `_name` text column for each level. Partial index `idx_rd_amc_title` on `amc_title` where `jurisdiction = 'ANC'`
 - AAC (Alaska): `aac_title`, `aac_title_name`, `aac_part`, `aac_part_name`, `aac_chapter`, `aac_chapter_name`, `aac_article`, `aac_article_name` (all varchar(20) / text), `aac_section` varchar(50) (`46.021` = chapter.section), `aac_section_name`. Partial index `idx_rd_aac_title` on `aac_title WHERE jurisdiction = 'AK'`.
 
 **Precomputed stats (denormalized):**
@@ -815,6 +819,10 @@ Hierarchy: Title → Chapter → Section (NJ), Law → Article → Section (NY),
 | `aks_chapter_name` | text | AK: Chapter name |
 | `aks_section` | varchar(30) | AK: Section number (`975`); the citation is `AS 47.25.975` |
 | `aks_section_name` | text | AK: Section heading |
+| `anc_article` | varchar(10) | ANC: Charter article (`IV`) |
+| `anc_article_name` | text | ANC: Article name |
+| `anc_section` | varchar(20) | ANC: Charter section (`4.01`); cited "Anchorage Charter 4.01" |
+| `anc_section_name` | text | ANC: Section heading |
 | `parent_id` | bigint | FK to parent statute (self-referencing) |
 | `hierarchy_level` | varchar(50) | title, chapter, section, law, article |
 | `hierarchy_path` | text | Full path for display |
@@ -1017,9 +1025,9 @@ Internal cross-references between regulatory documents and guidance documents (e
 **Constraints:**
 - `chk_crossref_source CHECK ((source_document_id IS NOT NULL)::int + (source_guidance_id IS NOT NULL)::int = 1)` — exactly one source must be set
 - `chk_crossref_target CHECK ((target_document_id IS NOT NULL)::int + (target_guidance_id IS NOT NULL)::int <= 1)` — at most one target
-- `chk_cr_jurisdiction CHECK (jurisdiction IN ('NY', 'NJ', 'NYC'))`
-- `chk_crossref_source_jurisdiction CHECK (source_jurisdiction IN ('NY', 'NJ', 'NYC'))`
-- `chk_crossref_target_jurisdiction CHECK (target_jurisdiction IN ('NY', 'NJ', 'NYC'))`
+- `chk_cr_jurisdiction CHECK (jurisdiction IN ('NY', 'NJ', 'NYC', 'AK', 'ANC'))`
+- `chk_crossref_source_jurisdiction CHECK (source_jurisdiction IN ('NY', 'NJ', 'NYC', 'AK', 'ANC'))`
+- `chk_crossref_target_jurisdiction CHECK (target_jurisdiction IN ('NY', 'NJ', 'NYC', 'AK', 'ANC'))` — an Anchorage section citing a state statute or regulation has target jurisdiction `AK`
 - `cross_references_source_document_id_raw_text_offset_key UNIQUE(source_document_id, raw_text, start_offset)` - allows same text at different positions
 
 **Indexes:** `idx_crossrefs_source_doc`, `idx_crossrefs_target_doc`, `idx_crossrefs_state`, `idx_crossrefs_ref_type`, `idx_crossrefs_unresolved` (partial: WHERE is_resolved = FALSE), `idx_cross_references_normalized_citation`, `idx_crossrefs_source_jurisdiction`, `idx_crossrefs_cross_jurisdiction` (partial: WHERE source != target)

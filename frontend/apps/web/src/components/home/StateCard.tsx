@@ -55,6 +55,14 @@ const jurisdictionInfo: Record<JurisdictionCode, {
     bgVar: '--color-state-ak-bg',
     borderVar: '--color-state-ak-border',
   },
+  anc: {
+    name: 'Anchorage',
+    fullName: 'Municipality of Anchorage',
+    abbrev: 'ANC',
+    accentVar: '--color-state-anc-accent',
+    bgVar: '--color-state-anc-bg',
+    borderVar: '--color-state-anc-border',
+  },
 };
 
 interface ProgressBarProps {

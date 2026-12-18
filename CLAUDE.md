@@ -66,9 +66,10 @@ When working on the Next.js frontend, follow these patterns:
 ## Backend Patterns
 
 ### Jurisdiction Model
-- The `jurisdiction` column stores jurisdiction codes: `NY` (New York State), `NJ` (New Jersey), `NYC` (New York City), `AK` (Alaska)
+- The `jurisdiction` column stores jurisdiction codes: `NY` (New York State), `NJ` (New Jersey), `NYC` (New York City), `AK` (Alaska), `ANC` (Municipality of Anchorage)
 - NYC is a sub-state jurisdiction — its regulations (RCNY) and statutes (Charter + Admin Code) use `jurisdiction = 'NYC'`
 - Alaska regulations are the Alaska Administrative Code (`aac_*` columns, cited `7 AAC 46.021`); Alaska Statutes use `aks_*` columns (cited `AS 47.25.975`) and are loaded by `backend/scripts/ak_statutes.py` from a local `law.sqlite` snapshot, not scraped
+- Anchorage is a sub-state jurisdiction like NYC: the Anchorage Municipal Code and Code of Regulations are regulations (`amc_*` columns; `amc_code` is `AMC` or `AMCR`; cited `AMC 21.05.010`, `AMCR 21.20.001`; AMCR keeps its `R` prefix in the columns), and the Charter is statutes (`anc_*` columns, cited "Anchorage Charter 4.01"). `backend/scripts/anc_code_fetch.py` downloads from the eCode360 API into a cache, slowly; `backend/scripts/anc_code_loader.py` loads the cache. Never fetch from eCode360 without asking
 - **Backend**: Import from `lib.jurisdictions` — `JurisdictionCode`, `VALID_JURISDICTIONS`, `VALID_JURISDICTIONS_LOWER`, `jurisdiction_prefix()`, `title_column_for_jurisdiction()`, `jurisdiction_validator()`
 - **Frontend**: Use `DEFAULT_JURISDICTION` from `types/state.ts` and `VALID_JURISDICTIONS` from constants
 - Never hardcode jurisdiction lists (`choices=['NJ','NY']`) or prefix mappings (`'njac' if state == 'nj' else 'nycrr'`) — use the shared helpers

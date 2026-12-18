@@ -217,7 +217,7 @@ class ReferenceExtractor:
             return result
 
         # Extract raw matches using patterns
-        matches = extract_all_matches(content)
+        matches = extract_all_matches(content, jurisdiction=state)
 
         # Convert to ExtractedReference objects with context
         # Note: We intentionally keep all occurrences (no deduplication)

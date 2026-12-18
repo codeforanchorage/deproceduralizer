@@ -1,4 +1,4 @@
-import { eq, and, desc, asc, sql, count, type SQL } from 'drizzle-orm';
+import { eq, and, or, desc, asc, sql, count, type SQL } from 'drizzle-orm';
 import { BaseRepository } from './base.repository';
 import { crossReferences, CrossReference, RefType } from '../schema/cross-references';
 import { regulatoryDocuments } from '../schema/regulatory-documents';
@@ -151,13 +151,24 @@ export interface GuidanceReferenceEdge {
 }
 
 /**
- * Join condition from a statute ref to the statute it cites. Alaska refs are
- * normalized as "AS 47.25.975" and statutes.citation holds "47.25.975".
+ * Join condition from a statute ref to the statute it cites, in the
+ * jurisdiction the ref points to (an Anchorage ordinance cites the Alaska
+ * Statutes). Alaska refs are normalized as "AS 47.25.975" and statutes.citation
+ * holds "47.25.975"; Anchorage Charter refs as "Anchorage Charter 4.01", with
+ * statutes.citation "4.01".
  */
 const citedStatute = and(
-  eq(crossReferences.refType, 'ak_statute'),
-  eq(statutes.jurisdiction, crossReferences.jurisdiction),
-  sql`${statutes.citation} = substr(${crossReferences.normalizedCitation}, 4)`
+  eq(statutes.jurisdiction, crossReferences.targetJurisdiction),
+  or(
+    and(
+      eq(crossReferences.refType, 'ak_statute'),
+      sql`${statutes.citation} = substr(${crossReferences.normalizedCitation}, 4)`
+    ),
+    and(
+      eq(crossReferences.refType, 'anc_charter'),
+      sql`${statutes.citation} = substr(${crossReferences.normalizedCitation}, 19)`
+    )
+  )
 );
 
 export interface CrossRefPaginationOptions {
@@ -272,7 +283,7 @@ export interface CrossRefActiveFilters {
 }
 
 /** Allowlist of valid ref_type values for server-side validation */
-const VALID_REF_TYPES = new Set(['nycrr', 'njac', 'aac', 'ny_short_form', 'same_section', 'guidance', 'form', 'ssl', 'ny_statute', 'ak_statute']);
+const VALID_REF_TYPES = new Set(['nycrr', 'njac', 'aac', 'ny_short_form', 'same_section', 'guidance', 'form', 'ssl', 'ny_statute', 'ak_statute', 'amc', 'anc_charter']);
 
 /** Shared filter condition builder for cross-reference queries */
 function buildCrossRefFilterConditions(options: {
@@ -649,33 +660,33 @@ export class CrossReferencesRepository extends BaseRepository {
     }
 
     // Build level-specific column expressions
-    // NJ uses njac_*, NY uses nycrr_*, AK uses aac_*.
+    // NJ uses njac_*, NY uses nycrr_*, AK uses aac_*, ANC uses amc_*.
     // AK has no level called "part" below chapter: its part sits above chapter, so the
     // 'chapter' graph level groups AK by aac_part and the finer 'part' level by aac_chapter
     // (the unit AK citations name, like a NYCRR Part).
     const levelColumns = {
       title: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title)`,
-        name: `COALESCE(src.nycrr_title_name, src.njac_title_name, src.aac_title_name, 'Title ' || COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title)`,
-        tgtName: `COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title))`,
-        filter: `(src.nycrr_title IS NOT NULL OR src.njac_title IS NOT NULL OR src.aac_title IS NOT NULL) AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title, src.amc_title)`,
+        name: `COALESCE(src.nycrr_title_name, src.njac_title_name, src.aac_title_name, src.amc_title_name, 'Title ' || COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title, src.amc_title))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title)`,
+        tgtName: `COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, tgt.amc_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title))`,
+        filter: `(src.nycrr_title IS NOT NULL OR src.njac_title IS NOT NULL OR src.aac_title IS NOT NULL OR src.amc_title IS NOT NULL) AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL OR tgt.amc_title IS NOT NULL)`,
         minCount: 1,
       },
       chapter: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title) || ':' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, '')`,
-        name: `COALESCE(src.nycrr_chapter_name, src.njac_chapter_name, src.aac_part_name, 'Ch ' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, ''))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) || ':' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, '')`,
-        tgtName: `COALESCE(tgt.nycrr_chapter_name, tgt.njac_chapter_name, tgt.aac_part_name, 'Ch ' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, ''))`,
-        filter: `(src.nycrr_chapter IS NOT NULL OR src.njac_chapter IS NOT NULL OR src.aac_part IS NOT NULL) AND (tgt.nycrr_chapter IS NOT NULL OR tgt.njac_chapter IS NOT NULL OR tgt.aac_part IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title, src.amc_title) || ':' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, src.amc_chapter, '')`,
+        name: `COALESCE(src.nycrr_chapter_name, src.njac_chapter_name, src.aac_part_name, src.amc_chapter_name, 'Ch ' || COALESCE(src.nycrr_chapter, src.njac_chapter, src.aac_part, src.amc_chapter, ''))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title) || ':' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, tgt.amc_chapter, '')`,
+        tgtName: `COALESCE(tgt.nycrr_chapter_name, tgt.njac_chapter_name, tgt.aac_part_name, tgt.amc_chapter_name, 'Ch ' || COALESCE(tgt.nycrr_chapter, tgt.njac_chapter, tgt.aac_part, tgt.amc_chapter, ''))`,
+        filter: `(src.nycrr_chapter IS NOT NULL OR src.njac_chapter IS NOT NULL OR src.aac_part IS NOT NULL OR src.amc_chapter IS NOT NULL) AND (tgt.nycrr_chapter IS NOT NULL OR tgt.njac_chapter IS NOT NULL OR tgt.aac_part IS NOT NULL OR tgt.amc_chapter IS NOT NULL)`,
         minCount: 1,
       },
       part: {
-        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title) || ':' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, '')`,
-        name: `COALESCE(src.nycrr_part_name, src.njac_subchapter_name, src.aac_chapter_name, 'Part ' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, ''))`,
-        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) || ':' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, '')`,
-        tgtName: `COALESCE(tgt.nycrr_part_name, tgt.njac_subchapter_name, tgt.aac_chapter_name, 'Part ' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, ''))`,
-        filter: `(src.nycrr_part IS NOT NULL OR src.njac_subchapter IS NOT NULL OR src.aac_chapter IS NOT NULL) AND (tgt.nycrr_part IS NOT NULL OR tgt.njac_subchapter IS NOT NULL OR tgt.aac_chapter IS NOT NULL)`,
+        id: `COALESCE(src.nycrr_title::text, src.njac_title, src.aac_title, src.amc_title) || ':' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, src.amc_article, '')`,
+        name: `COALESCE(src.nycrr_part_name, src.njac_subchapter_name, src.aac_chapter_name, src.amc_article_name, 'Part ' || COALESCE(src.nycrr_part, src.njac_subchapter, src.aac_chapter, src.amc_article, ''))`,
+        tgtId: `COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title) || ':' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, tgt.amc_article, '')`,
+        tgtName: `COALESCE(tgt.nycrr_part_name, tgt.njac_subchapter_name, tgt.aac_chapter_name, tgt.amc_article_name, 'Part ' || COALESCE(tgt.nycrr_part, tgt.njac_subchapter, tgt.aac_chapter, tgt.amc_article, ''))`,
+        filter: `(src.nycrr_part IS NOT NULL OR src.njac_subchapter IS NOT NULL OR src.aac_chapter IS NOT NULL OR src.amc_article IS NOT NULL) AND (tgt.nycrr_part IS NOT NULL OR tgt.njac_subchapter IS NOT NULL OR tgt.aac_chapter IS NOT NULL OR tgt.amc_article IS NOT NULL)`,
         minCount: 1,
       },
       section: {
@@ -959,8 +970,8 @@ export class CrossReferencesRepository extends BaseRepository {
       SELECT
         'g-agency:' || gd.agency as source_id,
         gd.agency as source_name,
-        COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title) as target_id,
-        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title)) as target_name,
+        COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title) as target_id,
+        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, tgt.amc_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title)) as target_name,
         COUNT(*)::int as ref_count
       FROM cross_references cr
       JOIN guidance_documents gd ON cr.source_guidance_id = gd.id
@@ -969,9 +980,9 @@ export class CrossReferencesRepository extends BaseRepository {
         AND cr.source_guidance_id IS NOT NULL
         AND cr.target_document_id IS NOT NULL
         AND cr.is_resolved = true
-        AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL)
-      GROUP BY gd.agency, COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title),
-        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title))
+        AND (tgt.nycrr_title IS NOT NULL OR tgt.njac_title IS NOT NULL OR tgt.aac_title IS NOT NULL OR tgt.amc_title IS NOT NULL)
+      GROUP BY gd.agency, COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title),
+        COALESCE(tgt.nycrr_title_name, tgt.njac_title_name, tgt.aac_title_name, tgt.amc_title_name, 'Title ' || COALESCE(tgt.nycrr_title::text, tgt.njac_title, tgt.aac_title, tgt.amc_title))
       HAVING COUNT(*) >= 1
       ORDER BY ref_count DESC
       LIMIT 500

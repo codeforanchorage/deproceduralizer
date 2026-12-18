@@ -90,6 +90,22 @@ export const regulatoryDocuments = pgTable('regulatory_documents', {
   aacSection: varchar('aac_section', { length: 50 }),
   aacSectionName: text('aac_section_name'),
 
+  // Anchorage (AMC / AMCR) columns. Two codes share them, told apart by amcCode
+  // ('AMC' Municipal Code, 'AMCR' Code of Regulations).
+  // Hierarchy: title > chapter > article (optional) > section.
+  // amcSection holds the full number, "21.05.010"; the Code of Regulations keeps
+  // its R prefix in amcTitle/amcChapter/amcSection ("R21.20.001") but its
+  // citation drops it ("AMCR 21.20.001").
+  amcCode: varchar('amc_code', { length: 10 }),
+  amcTitle: varchar('amc_title', { length: 20 }),
+  amcTitleName: text('amc_title_name'),
+  amcChapter: varchar('amc_chapter', { length: 20 }),
+  amcChapterName: text('amc_chapter_name'),
+  amcArticle: varchar('amc_article', { length: 20 }),
+  amcArticleName: text('amc_article_name'),
+  amcSection: varchar('amc_section', { length: 50 }),
+  amcSectionName: text('amc_section_name'),
+
   // Display-optimized fields (populated by backend scripts)
   shortTitle: text('short_title'),
   levelIdentifier: text('level_identifier'),

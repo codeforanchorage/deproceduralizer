@@ -55,6 +55,14 @@ export const JURISDICTION_CONFIG: Record<JurisdictionCode, JurisdictionConfig> =
     bgTint: 'rgba(109, 40, 217, 0.05)',
     regulationsLabel: 'Alaska Administrative Code',
   },
+  anc: {
+    name: 'Anchorage',
+    abbrev: 'ANC',
+    icon: '🌉',
+    accentColor: '#0e7490', // cyan-700
+    bgTint: 'rgba(14, 116, 144, 0.05)',
+    regulationsLabel: 'Anchorage Municipal Code',
+  },
 } as const;
 
 /**

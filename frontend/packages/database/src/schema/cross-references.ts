@@ -17,7 +17,7 @@ import { guidanceDocuments } from './guidance-documents';
  * Cross-references table for internal regulation citations.
  *
  * Stores citations like:
- * - Full-form: "18 NYCRR 505.14", "N.J.A.C. 8:43-1.2", "7 AAC 46.021"
+ * - Full-form: "18 NYCRR 505.14", "N.J.A.C. 8:43-1.2", "7 AAC 46.021", "AMC 21.05.010"
  * - Short-form: "section 624.8 of this Part"
  * - Same-section: "paragraph (a) of this section"
  */
@@ -63,7 +63,7 @@ export type CrossReference = typeof crossReferences.$inferSelect;
 export type NewCrossReference = typeof crossReferences.$inferInsert;
 
 // Reference types
-export const REF_TYPES = ['nycrr', 'njac', 'aac', 'ny_short_form', 'same_section'] as const;
+export const REF_TYPES = ['nycrr', 'njac', 'aac', 'amc', 'ny_short_form', 'same_section'] as const;
 export type RefType = typeof REF_TYPES[number];
 
 // Components stored in JSONB

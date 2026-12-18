@@ -18,6 +18,7 @@ const jurisdictionPills: Record<JurisdictionCode, { abbrev: string; textColor: s
   nj: { abbrev: 'NJ', textColor: 'text-[var(--color-state-nj-accent)]', bgColor: 'bg-[var(--color-state-nj-bg)]' },
   nyc: { abbrev: 'NYC', textColor: 'text-[var(--color-state-nyc-accent)]', bgColor: 'bg-[var(--color-state-nyc-bg)]' },
   ak: { abbrev: 'AK', textColor: 'text-[var(--color-state-ak-accent)]', bgColor: 'bg-[var(--color-state-ak-bg)]' },
+  anc: { abbrev: 'ANC', textColor: 'text-[var(--color-state-anc-accent)]', bgColor: 'bg-[var(--color-state-anc-bg)]' },
 };
 
 export function HomeHero({ stats, stateStats, guidanceTotal, barrierTotal, barrierUnreviewed }: HomeHeroProps) {

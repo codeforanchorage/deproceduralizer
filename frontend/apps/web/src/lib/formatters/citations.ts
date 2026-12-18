@@ -2,6 +2,7 @@ import { formatNycrrCitation } from './nycrr';
 import { formatNjacCitation } from './njac';
 import { formatRcnyCitation } from './rcny';
 import { formatAacCitation } from './aac';
+import { formatAmcCitation } from './amc';
 
 /**
  * Regulation citation fields for all states.
@@ -18,13 +19,17 @@ export interface CitationFields {
   rcnySection?: string | null;
   aacTitle?: string | null;
   aacSection?: string | null;
+  amcCode?: string | null;
+  amcTitle?: string | null;
+  amcChapter?: string | null;
+  amcSection?: string | null;
 }
 
 /**
  * Format a state-specific citation from a regulation object.
  * Automatically selects the appropriate formatter based on state.
  *
- * @param state - State code ('ny', 'nj', 'nyc', or 'ak', case-insensitive)
+ * @param state - State code ('ny', 'nj', 'nyc', 'ak' or 'anc', case-insensitive)
  * @param fields - Object containing citation fields (can be a full regulation object)
  * @returns Formatted citation string or null if insufficient data
  *
@@ -33,6 +38,7 @@ export interface CitationFields {
  * formatStateCitation('NY', regulation) // "18 NYCRR 505.14"
  * formatStateCitation('NYC', regulation) // "RCNY § 3-01"
  * formatStateCitation('AK', regulation) // "7 AAC 46.021"
+ * formatStateCitation('ANC', regulation) // "AMC 21.05.010"
  */
 export function formatStateCitation(
   state: string | null | undefined,
@@ -59,6 +65,15 @@ export function formatStateCitation(
     return formatAacCitation(
       fields.aacTitle ?? null,
       fields.aacSection ?? null
+    );
+  }
+
+  if (normalizedState === 'anc') {
+    return formatAmcCitation(
+      fields.amcCode ?? null,
+      fields.amcTitle ?? null,
+      fields.amcChapter ?? null,
+      fields.amcSection ?? null
     );
   }
 

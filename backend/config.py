@@ -44,6 +44,13 @@ AK_REGULATIONS_COMPLETE_FILE = DATA_DIR / 'ak_regulations_complete.json'
 AK_LAW_SNAPSHOT_FILE = DATA_DIR / 'ak_law' / 'law.sqlite'
 AK_STATUTES_COMPLETE_FILE = DATA_DIR / 'ak_statutes_complete.json'
 
+# Common data files - Municipality of Anchorage (Charter, Municipal Code, Code of
+# Regulations), fetched from the eCode360 API by anc_code_loader.py. The raw API
+# responses are cached under ANC_ECODE_CACHE_DIR so a re-run fetches nothing twice.
+ANC_ECODE_CACHE_DIR = DATA_DIR / 'anc_ecode_cache'
+ANC_REGULATIONS_COMPLETE_FILE = DATA_DIR / 'anc_code_complete.json'
+ANC_CHARTER_COMPLETE_FILE = DATA_DIR / 'anc_charter_complete.json'
+
 # Common data files - New Jersey Statutes
 NJ_STATUTES_INPUT_FILE = PROJECT_ROOT / 'STATUTES-TEXT' / 'STATUTES.TXT'
 NJ_STATUTES_OUTPUT_DIR = DATA_DIR / 'nj_statutes'
@@ -84,6 +91,9 @@ HIERARCHY_ORDER = {
     "NYC": ["chapter", "title"],
     # AAC: section → article → chapter → part → title
     "AK": ["article", "chapter", "part", "title"],
+    # AMC/AMCR: section → article → chapter → title (AMC titles 1-29 and AMCR
+    # titles R2-R25 are both top level, told apart by amc_code)
+    "ANC": ["article", "chapter", "title"],
 }
 
 

@@ -253,7 +253,7 @@ CREATE TABLE public.agencies (
     abbreviation character varying(50),
     created_at timestamp without time zone DEFAULT now(),
     level character varying(20),
-    CONSTRAINT chk_agencies_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_agencies_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_agencies_level CHECK (((level IS NULL) OR ((level)::text = ANY ((ARRAY['federal'::character varying, 'state'::character varying, 'county'::character varying, 'city'::character varying, 'village'::character varying, 'town'::character varying, 'authority'::character varying, 'judiciary'::character varying, 'generic'::character varying])::text[]))))
 );
 
@@ -356,7 +356,7 @@ CREATE TABLE public.bookmarks (
     updated_at timestamp with time zone DEFAULT now(),
     guidance_document_id bigint,
     fine_id bigint,
-    CONSTRAINT chk_bookmarks_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_bookmarks_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_bookmarks_source_type CHECK ((((fine_id IS NOT NULL) AND (document_id IS NULL) AND (guidance_document_id IS NULL)) OR ((fine_id IS NULL) AND ((document_id IS NOT NULL) OR (guidance_document_id IS NOT NULL)))))
 );
 
@@ -525,7 +525,7 @@ CREATE TABLE public.compliance_issue_analyses (
     report_duplicates_existing boolean,
     report_frequency_excessive boolean,
     review_summary text,
-    CONSTRAINT chk_cia_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_cia_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT cia_one_source CHECK (((((document_id IS NOT NULL))::integer + ((guidance_document_id IS NOT NULL))::integer) = 1)),
     CONSTRAINT compliance_issue_analyses_cleanup_effort_check CHECK (((cleanup_effort IS NULL) OR ((cleanup_effort)::text = ANY ((ARRAY['trivial'::character varying, 'easy'::character varying, 'medium'::character varying])::text[])))),
     CONSTRAINT compliance_issue_analyses_cleanup_type_check CHECK (((cleanup_type IS NULL) OR ((cleanup_type)::text = ANY ((ARRAY['alternative_in_practice'::character varying, 'alternative_authorized'::character varying, 'peer_state_solution'::character varying])::text[])))),
@@ -831,7 +831,7 @@ CREATE TABLE public.compliance_issues (
     analysis_id bigint,
     run_id character varying(32),
     guidance_document_id bigint,
-    CONSTRAINT chk_ci_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_ci_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT compliance_issues_one_source CHECK (((((document_id IS NOT NULL))::integer + ((guidance_document_id IS NOT NULL))::integer) = 1))
 );
 
@@ -940,11 +940,11 @@ CREATE TABLE public.cross_references (
     target_jurisdiction character varying(3),
     source_guidance_id bigint,
     target_guidance_id bigint,
-    CONSTRAINT chk_cr_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_cr_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_crossref_source CHECK (((((source_document_id IS NOT NULL))::integer + ((source_guidance_id IS NOT NULL))::integer) = 1)),
-    CONSTRAINT chk_crossref_source_jurisdiction CHECK (((source_jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_crossref_source_jurisdiction CHECK (((source_jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_crossref_target CHECK (((((target_document_id IS NOT NULL))::integer + ((target_guidance_id IS NOT NULL))::integer) <= 1)),
-    CONSTRAINT chk_crossref_target_jurisdiction CHECK (((target_jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
+    CONSTRAINT chk_crossref_target_jurisdiction CHECK (((target_jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[])))
 );
 
 
@@ -1225,7 +1225,16 @@ CREATE TABLE public.regulatory_documents (
     aac_article_name text,
     aac_section character varying(50),
     aac_section_name text,
-    CONSTRAINT chk_rd_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
+    amc_code character varying(10),
+    amc_title character varying(20),
+    amc_title_name text,
+    amc_chapter character varying(20),
+    amc_chapter_name text,
+    amc_article character varying(20),
+    amc_article_name text,
+    amc_section character varying(50),
+    amc_section_name text,
+    CONSTRAINT chk_rd_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[])))
 );
 
 
@@ -1302,7 +1311,7 @@ CREATE TABLE public.document_notes (
     jurisdiction character varying(3) NOT NULL,
     created_at timestamp without time zone DEFAULT now(),
     updated_at timestamp without time zone DEFAULT now(),
-    CONSTRAINT chk_document_notes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
+    CONSTRAINT chk_document_notes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[])))
 );
 
 
@@ -1554,7 +1563,7 @@ CREATE TABLE public.fines_fees_penalties (
     who_pays_normalized character varying(40),
     justification_quote text,
     CONSTRAINT chk_fines_entity_confidence CHECK (((issuing_entity_confidence IS NULL) OR ((issuing_entity_confidence >= (0)::numeric) AND (issuing_entity_confidence <= (1)::numeric)))),
-    CONSTRAINT chk_fines_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_fines_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_fines_jurisdiction_level CHECK (((jurisdiction_level IS NULL) OR ((jurisdiction_level)::text = ANY ((ARRAY['federal'::character varying, 'state'::character varying, 'county'::character varying, 'local'::character varying, 'other'::character varying])::text[])))),
     CONSTRAINT chk_fines_who_pays_normalized CHECK (((who_pays_normalized IS NULL) OR ((who_pays_normalized)::text = ANY ((ARRAY['licensed_or_permitted'::character varying, 'applicant'::character varying, 'individual_or_household'::character varying, 'vehicle_or_vessel_operator'::character varying, 'business_or_corporation'::character varying, 'insurance_or_financial'::character varying, 'service_provider_or_operator'::character varying, 'healthcare_or_care_facility'::character varying, 'violator_or_respondent'::character varying, 'property_owner'::character varying, 'government_entity'::character varying, 'employer_or_employee'::character varying, 'student_or_educational'::character varying, 'taxpayer'::character varying, 'other'::character varying])::text[])))),
     CONSTRAINT fines_one_source_check CHECK ((((document_id IS NOT NULL) AND (guidance_document_id IS NULL)) OR ((document_id IS NULL) AND (guidance_document_id IS NOT NULL))))
@@ -1647,7 +1656,7 @@ CREATE TABLE public.guidance_documents (
     excluded_at timestamp without time zone,
     excluded_by character varying(255),
     excluded_reason text,
-    CONSTRAINT chk_gd_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
+    CONSTRAINT chk_gd_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[])))
 );
 
 
@@ -1735,7 +1744,7 @@ CREATE TABLE public.incorporations_by_reference (
     developer_question text,
     developer_checked_at timestamp without time zone,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT chk_ibr_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_ibr_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT chk_ibr_resolution_type CHECK (((resolution_type)::text = ANY ((ARRAY['implemented'::character varying, 'not_implemented'::character varying])::text[])))
 );
 
@@ -1787,7 +1796,7 @@ CREATE TABLE public.barrier_analyses (
     composite_burden real,
     structural_cluster_count integer,
     adjusted_burden real,
-    CONSTRAINT chk_barrier_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[]))),
+    CONSTRAINT chk_barrier_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[]))),
     CONSTRAINT barrier_analyses_one_source_check CHECK ((((document_id IS NOT NULL) AND (guidance_document_id IS NULL)) OR ((document_id IS NULL) AND (guidance_document_id IS NOT NULL))))
 );
 
@@ -2239,7 +2248,11 @@ CREATE TABLE public.statutes (
     aks_chapter_name text,
     aks_section character varying(30),
     aks_section_name text,
-    CONSTRAINT chk_statutes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying])::text[])))
+    anc_article character varying(10),
+    anc_article_name text,
+    anc_section character varying(20),
+    anc_section_name text,
+    CONSTRAINT chk_statutes_jurisdiction CHECK (((jurisdiction)::text = ANY ((ARRAY['NY'::character varying, 'NJ'::character varying, 'NYC'::character varying, 'AK'::character varying, 'ANC'::character varying])::text[])))
 );
 
 
@@ -4092,6 +4105,13 @@ CREATE INDEX idx_rd_aac_title ON public.regulatory_documents USING btree (aac_ti
 
 
 --
+-- Name: idx_rd_amc_title; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_rd_amc_title ON public.regulatory_documents USING btree (amc_title) WHERE ((jurisdiction)::text = 'ANC'::text);
+
+
+--
 -- Name: idx_rd_section_type; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4194,6 +4214,13 @@ CREATE INDEX idx_statutes_jurisdiction ON public.statutes USING btree (jurisdict
 --
 
 CREATE INDEX idx_statutes_aks_title ON public.statutes USING btree (aks_title) WHERE (aks_title IS NOT NULL);
+
+
+--
+-- Name: idx_statutes_anc_article; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_statutes_anc_article ON public.statutes USING btree (anc_article) WHERE (anc_article IS NOT NULL);
 
 
 --

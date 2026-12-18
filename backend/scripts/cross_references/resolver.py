@@ -61,6 +61,11 @@ class ReferenceResolver:
         # in their own table, so a statute ref has no target_document_id; it is
         # resolved when the statute exists and the frontend links it by citation.
         self.ak_statute_citations: set[str] = set()
+        # Anchorage Municipal Code and Code of Regulations, keyed "AMC 21.05.010",
+        # "AMC 21.05", "AMC Title 21", "AMCR 21.20.001", "AMCR 21.20", "AMCR Title 21"
+        self.amc_cache: Dict[str, ResolvedTarget] = {}
+        # Anchorage Charter sections we hold, as "Anchorage Charter 4.01"
+        self.anc_charter_citations: set[str] = set()
 
         self._build_caches()
 
@@ -196,6 +201,36 @@ class ReferenceResolver:
         )
         self.ak_statute_citations = {f"AS {row[0]}" for row in cursor}
         print(f"  AK statutes: {len(self.ak_statute_citations)} citations")
+
+        # Anchorage codes. The Code of Regulations keeps its R prefix in
+        # amc_title/amc_chapter/amc_section ("R21.20.001"); citations drop it.
+        cursor = self.conn.execute("""
+            SELECT id, title, citation, hierarchy_level,
+                   amc_code, amc_title, amc_chapter, amc_section
+            FROM regulatory_documents
+            WHERE jurisdiction = 'ANC' AND amc_code IS NOT NULL
+        """)
+        for row in cursor:
+            doc_id, title, citation, level, code, amc_title, amc_chapter, amc_section = row
+            target = ResolvedTarget(
+                document_id=doc_id,
+                title=title or "",
+                citation=citation,
+                hierarchy_level=level
+            )
+            if amc_section:
+                self.amc_cache[f"{code} {amc_section.lstrip('R')}"] = target
+            elif level == 'chapter' and amc_chapter:
+                self.amc_cache[f"{code} {amc_chapter.lstrip('R')}"] = target
+            elif level == 'title' and amc_title:
+                self.amc_cache[f"{code} Title {amc_title.lstrip('R')}"] = target
+        print(f"  AMC cache: {len(self.amc_cache)} entries")
+
+        cursor = self.conn.execute(
+            "SELECT citation FROM statutes WHERE jurisdiction = 'ANC'"
+        )
+        self.anc_charter_citations = {f"Anchorage Charter {row[0]}" for row in cursor}
+        print(f"  Anchorage Charter: {len(self.anc_charter_citations)} sections")
         print()
 
     def resolve(
@@ -223,6 +258,13 @@ class ReferenceResolver:
             target = self._resolve_aac(ref.normalized_citation)
         elif ref.ref_type == RefType.AK_STATUTE:
             if ref.normalized_citation in self.ak_statute_citations:
+                ref.is_resolved = True
+                return True
+            return False
+        elif ref.ref_type == RefType.AMC:
+            target = self._resolve_amc(ref.normalized_citation)
+        elif ref.ref_type == RefType.ANC_CHARTER:
+            if ref.normalized_citation in self.anc_charter_citations:
                 ref.is_resolved = True
                 return True
             return False
@@ -319,6 +361,23 @@ class ReferenceResolver:
         match = re.match(r'(\d+) AAC 0*(\d+)', citation)
         if match:
             return self.aac_cache.get(f"{match.group(1)} AAC {match.group(2)}")
+
+        return None
+
+    def _resolve_amc(self, citation: str) -> Optional[ResolvedTarget]:
+        """
+        Resolve an Anchorage code citation with fallbacks.
+
+        Fallback order:
+        1. Exact match: "AMC 21.05.010", "AMC 21.05", "AMCR 21.20.001"
+        2. Chapter level: "AMC 21.05.010" -> "AMC 21.05"
+        """
+        if citation in self.amc_cache:
+            return self.amc_cache[citation]
+
+        match = re.match(r'(AMCR?) (\d+\.\d+)\.\d+$', citation)
+        if match:
+            return self.amc_cache.get(f"{match.group(1)} {match.group(2)}")
 
         return None
 

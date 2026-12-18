@@ -4,7 +4,7 @@ import { BaseRepository } from './base.repository';
 import { definitions, Definition, DeveloperStatus, ResolutionType, Developer } from '../schema/definitions';
 import { definitionDocumentOccurrences } from '../schema/definition-document-occurrences';
 import { regulatoryDocuments } from '../schema/regulatory-documents';
-import { JurisdictionCode, normalizeJurisdiction } from '../schema/constants';
+import { JurisdictionCode, formatAmcCitation, normalizeJurisdiction } from '../schema/constants';
 
 /**
  * Definitions carry no jurisdiction column; they are scoped by the source URL of the
@@ -33,6 +33,10 @@ export interface DefinitionWithContext extends Definition {
     njacSubchapter: string | null;
     aacTitle?: string | null;
     aacSection?: string | null;
+    amcCode?: string | null;
+    amcTitle?: string | null;
+    amcChapter?: string | null;
+    amcSection?: string | null;
     jurisdiction: string | null;
     content?: string | null;
     parentId?: number | null;
@@ -369,6 +373,10 @@ export class DefinitionsRepository extends BaseRepository {
         rd.njac_subchapter as "njacSubchapter",
         rd.aac_title as "aacTitle",
         rd.aac_section as "aacSection",
+        rd.amc_code as "amcCode",
+        rd.amc_title as "amcTitle",
+        rd.amc_chapter as "amcChapter",
+        rd.amc_section as "amcSection",
         rd.jurisdiction as "regJurisdiction",
         -- Scope document for display
         scope_doc.title as "scopeDocTitle",
@@ -441,6 +449,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: row.njacSubchapter,
         aacTitle: row.aacTitle,
         aacSection: row.aacSection,
+        amcCode: row.amcCode,
+        amcTitle: row.amcTitle,
+        amcChapter: row.amcChapter,
+        amcSection: row.amcSection,
         jurisdiction: row.regJurisdiction,
       } : undefined,
       // Scope document info for display
@@ -637,6 +649,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -696,6 +712,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: row.regulationNjacSubchapter,
         aacTitle: row.regulationAacTitle,
         aacSection: row.regulationAacSection,
+        amcCode: row.regulationAmcCode,
+        amcTitle: row.regulationAmcTitle,
+        amcChapter: row.regulationAmcChapter,
+        amcSection: row.regulationAmcSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -812,6 +832,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -872,6 +896,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: row.regulationNjacSubchapter,
         aacTitle: row.regulationAacTitle,
         aacSection: row.regulationAacSection,
+        amcCode: row.regulationAmcCode,
+        amcTitle: row.regulationAmcTitle,
+        amcChapter: row.regulationAmcChapter,
+        amcSection: row.regulationAmcSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -987,6 +1015,10 @@ export class DefinitionsRepository extends BaseRepository {
           njacSubchapter: regulatoryDocuments.njacSubchapter,
           aacTitle: regulatoryDocuments.aacTitle,
           aacSection: regulatoryDocuments.aacSection,
+          amcCode: regulatoryDocuments.amcCode,
+          amcTitle: regulatoryDocuments.amcTitle,
+          amcChapter: regulatoryDocuments.amcChapter,
+          amcSection: regulatoryDocuments.amcSection,
         })
         .from(regulatoryDocuments)
         .where(inArray(regulatoryDocuments.id, documentIds));
@@ -1005,6 +1037,8 @@ export class DefinitionsRepository extends BaseRepository {
           citation = parts.join(':');
         } else if (reg.aacTitle) {
           citation = `${reg.aacTitle} AAC ${reg.aacSection ?? ''}`.trim();
+        } else if (reg.amcTitle) {
+          citation = formatAmcCitation(reg.amcCode, reg.amcTitle, reg.amcChapter, reg.amcSection);
         }
         if (citation) {
           citationMap.set(reg.id, citation);
@@ -1086,6 +1120,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -1144,6 +1182,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: row.regulationNjacSubchapter,
         aacTitle: row.regulationAacTitle,
         aacSection: row.regulationAacSection,
+        amcCode: row.regulationAmcCode,
+        amcTitle: row.regulationAmcTitle,
+        amcChapter: row.regulationAmcChapter,
+        amcSection: row.regulationAmcSection,
         jurisdiction: row.regulationJurisdiction,
       } : undefined,
     }));
@@ -1173,6 +1215,10 @@ export class DefinitionsRepository extends BaseRepository {
     njacSubchapter: string | null;
     aacTitle?: string | null;
     aacSection?: string | null;
+    amcCode?: string | null;
+    amcTitle?: string | null;
+    amcChapter?: string | null;
+    amcSection?: string | null;
   }[]> {
     const results = await this.db
       .select({
@@ -1188,6 +1234,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: regulatoryDocuments.njacSubchapter,
         aacTitle: regulatoryDocuments.aacTitle,
         aacSection: regulatoryDocuments.aacSection,
+        amcCode: regulatoryDocuments.amcCode,
+        amcTitle: regulatoryDocuments.amcTitle,
+        amcChapter: regulatoryDocuments.amcChapter,
+        amcSection: regulatoryDocuments.amcSection,
       })
       .from(definitionDocumentOccurrences)
       .innerJoin(
@@ -1273,6 +1323,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: sourceDoc.njacSubchapter,
         aacTitle: sourceDoc.aacTitle,
         aacSection: sourceDoc.aacSection,
+        amcCode: sourceDoc.amcCode,
+        amcTitle: sourceDoc.amcTitle,
+        amcChapter: sourceDoc.amcChapter,
+        amcSection: sourceDoc.amcSection,
         nycrrTitle: sourceDoc.nycrrTitle,
         nycrrPart: sourceDoc.nycrrPart,
         nycrrSection: sourceDoc.nycrrSection,
@@ -1300,6 +1354,10 @@ export class DefinitionsRepository extends BaseRepository {
         njacSubchapter: row.njacSubchapter,
         aacTitle: row.aacTitle,
         aacSection: row.aacSection,
+        amcCode: row.amcCode,
+        amcTitle: row.amcTitle,
+        amcChapter: row.amcChapter,
+        amcSection: row.amcSection,
         nycrrTitle: row.nycrrTitle,
         nycrrPart: row.nycrrPart,
         nycrrSection: row.nycrrSection,
@@ -1518,6 +1576,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
         regulationContent: regulatoryDocuments.content,
         regulationParentId: regulatoryDocuments.parentId,
@@ -1592,6 +1654,10 @@ export class DefinitionsRepository extends BaseRepository {
           njacSubchapter: row.regulationNjacSubchapter,
           aacTitle: row.regulationAacTitle,
           aacSection: row.regulationAacSection,
+          amcCode: row.regulationAmcCode,
+          amcTitle: row.regulationAmcTitle,
+          amcChapter: row.regulationAmcChapter,
+          amcSection: row.regulationAmcSection,
           jurisdiction: row.regulationJurisdiction,
           content: row.regulationContent,
           parentId: row.regulationParentId,
@@ -1998,6 +2064,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2055,6 +2125,10 @@ export class DefinitionsRepository extends BaseRepository {
           njacSubchapter: row.regulationNjacSubchapter,
           aacTitle: row.regulationAacTitle,
           aacSection: row.regulationAacSection,
+          amcCode: row.regulationAmcCode,
+          amcTitle: row.regulationAmcTitle,
+          amcChapter: row.regulationAmcChapter,
+          amcSection: row.regulationAmcSection,
           jurisdiction: row.regulationJurisdiction,
         } : undefined,
       })),
@@ -2273,6 +2347,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2328,6 +2406,10 @@ export class DefinitionsRepository extends BaseRepository {
           njacSubchapter: row.regulationNjacSubchapter,
           aacTitle: row.regulationAacTitle,
           aacSection: row.regulationAacSection,
+          amcCode: row.regulationAmcCode,
+          amcTitle: row.regulationAmcTitle,
+          amcChapter: row.regulationAmcChapter,
+          amcSection: row.regulationAmcSection,
           jurisdiction: row.regulationJurisdiction,
           url: row.regulationUrl,
         } : undefined,
@@ -2413,6 +2495,10 @@ export class DefinitionsRepository extends BaseRepository {
         regulationNjacSubchapter: regulatoryDocuments.njacSubchapter,
         regulationAacTitle: regulatoryDocuments.aacTitle,
         regulationAacSection: regulatoryDocuments.aacSection,
+        regulationAmcCode: regulatoryDocuments.amcCode,
+        regulationAmcTitle: regulatoryDocuments.amcTitle,
+        regulationAmcChapter: regulatoryDocuments.amcChapter,
+        regulationAmcSection: regulatoryDocuments.amcSection,
         regulationJurisdiction: regulatoryDocuments.jurisdiction,
       })
       .from(definitions)
@@ -2477,6 +2563,10 @@ export class DefinitionsRepository extends BaseRepository {
           njacSubchapter: row.regulationNjacSubchapter,
           aacTitle: row.regulationAacTitle,
           aacSection: row.regulationAacSection,
+          amcCode: row.regulationAmcCode,
+          amcTitle: row.regulationAmcTitle,
+          amcChapter: row.regulationAmcChapter,
+          amcSection: row.regulationAmcSection,
           jurisdiction: row.regulationJurisdiction,
           url: row.regulationUrl,
         } : undefined,
