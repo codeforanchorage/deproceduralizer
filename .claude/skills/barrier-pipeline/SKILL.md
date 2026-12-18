@@ -72,8 +72,13 @@ cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --title 18 --in
 # Skip the topic classification batch that otherwise follows (its topic list is New York's)
 cd backend && python3 -m scripts.barrier_pipeline.cli --state ak --title 7 --execute --skip-topics
 
-# Re-analyze sections that already have results
+# Re-analyze sections that already have results (deletes their findings and any
+# statute reviews on them: export reviewed findings first, then run
+# scripts.statute_review.carry_barrier_reviews; see docs/OPERATIONS.md)
 cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --title 18 --execute --force
+
+# Use another model (default claude-sonnet-4-6; Alaska was re-run on Sonnet 5.5)
+cd backend && BARRIER_MODEL=claude-sonnet-5-5 python3 -m scripts.barrier_pipeline.cli --state ak --title 7 --execute --force --skip-topics
 
 # Realtime mode (faster, 2x cost, no batch discount)
 cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --title 18 --part 414 --execute --realtime
@@ -151,7 +156,11 @@ prompts/barriers.yaml          — Single-pass prompt template
 
 ## Cost Estimate
 
-Uses Anthropic Batch API with Sonnet 4.5. Single pass (no Tier 2 follow-up), so cost is lower than the previous 2-tier architecture. ~$15-40 per title depending on section count.
+Uses the Anthropic Batch API with Sonnet 4.6 by default (`BARRIER_MODEL` overrides it). Single pass (no Tier 2 follow-up), so cost is lower than the previous 2-tier architecture. ~$15-40 per title depending on section count on Sonnet 4.6; Sonnet 5.5 costs about half as much, because it writes less output at a lower price.
+
+## Models without forced tool use
+
+Sonnet 5.5 (listed in `NO_FORCED_TOOL_MODELS` in `lib/llm.py`) rejects `tool_choice` of type `tool`, and thinks by default. `format_batch_request` in `lib/batch.py` sends such models `tool_choice: auto`, `thinking: between_tools`, a line asking for the tool call, and a **strict** tool whose schema (from `anthropic.transform_schema`) has **every property required**. Both were needed in the December 2026 trial: without strict mode, 22 of 100 answers had the findings list as malformed markup; with strict mode but optional fields, the model left the findings list out of all 100.
 
 ## Dependencies
 

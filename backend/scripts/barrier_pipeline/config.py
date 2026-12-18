@@ -1,10 +1,12 @@
 """Barrier Pipeline configuration and constants."""
+import os
 from enum import Enum
 
 from lib.llm import DEFAULT_MODEL
 
 PIPELINE_VERSION = "v2"
-BATCH_MODEL = DEFAULT_MODEL
+# BARRIER_MODEL overrides the model, e.g. to trial a newer one
+BATCH_MODEL = os.environ.get("BARRIER_MODEL", DEFAULT_MODEL)
 DEFAULT_MAX_SECTIONS = 100
 
 

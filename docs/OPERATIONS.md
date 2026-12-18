@@ -743,6 +743,10 @@ cd backend && python3 -m scripts.barrier_pipeline.cli --state ny --document-id 8
 - `--no-cache` — Disable LLM API response cache
 - `--document-id ID [ID ...]` — Target specific document ID(s) (auto-disables exclude_analyzed)
 
+Environment: `BARRIER_MODEL` overrides the model (default `claude-sonnet-4-6`, from `lib/llm.py`). Alaska was re-run with `BARRIER_MODEL=claude-sonnet-5-5` in December 2026: it cost about half as much as Sonnet 4.6 and, in a 100-section trial, raised more of the findings statute reviewers had upheld and fewer of those they had rejected. Sonnet 5.5 does not accept forced tool use, so `lib/batch.py` sends it a strict tool with every field required instead.
+
+A forced re-run (`--force`) deletes each section's findings, statute reviews included. To keep the reviews, export the reviewed findings first and run `scripts.statute_review.carry_barrier_reviews` afterwards (see the statute review table below).
+
 ### Step 11: Refresh Hierarchy Stats
 
 ```bash
@@ -1035,6 +1039,7 @@ These scripts help plan runs without making API calls or writing to the database
 | `cd backend && python3 -m scripts.statute_review.export_barrier_findings --state ak --out DIR` | Export barrier findings rated 7+ in batches for review against the statutes and the official text (brief: `BARRIER_BRIEF.md`). `--min-severity`/`--max-severity` set the range; `--sample N` (with `--seed`) exports a random sample, e.g. `--min-severity 1 --max-severity 6 --sample 200` to test the lower ratings |
 | `cd backend && python3 -m scripts.statute_review.check_dead_references --out DIR` | Settle Alaska `DEAD_SUPERSEDED_REFERENCES` barrier findings by lookup in the akleg.gov snapshot, with no reviewing agent: dated "repealed" placeholders are not supported, and a repealed section cited in the rule's text is upheld with severity capped at 3. Writes `DIR/in` and `DIR/out` for `apply_barrier_reviews`; findings that need a reader are left unreviewed (in December 2026, 112 of 425 were settled) |
 | `cd backend && python3 -m scripts.statute_review.apply_barrier_reviews --state ak --in DIR --results DIR` | Validate barrier review results; set the reviewed severity, add `statute_review:<verdict>` and `original_severity:<n>` tags and a team note (dry run by default) |
+| `cd backend && python3 -m scripts.statute_review.carry_barrier_reviews --state ak --reviewed FILE.json` | After a forced barrier re-run, carry the statute reviews over from a JSON export of the reviewed `barrier_issues` rows taken before the re-run (the query is in the script's docstring). Matches on section and category; a re-raised finding gets the review, an upheld or overstated finding the re-run dropped is put back (tag `carried_over_finding`), a dropped not-supported finding stays dropped. Dry run by default; safe to run twice |
 | `python backend/scripts/analyze_compliance_coverage.py` | Document overlap across issue types |
 | `python backend/scripts/analyze_patterns.py` | Regex pattern coverage analysis (DuckDB) |
 | `python backend/scripts/verify_langfuse.py` | Test Langfuse observability integration |

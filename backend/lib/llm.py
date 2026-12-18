@@ -18,6 +18,27 @@ from pydantic import BaseModel
 # Default model
 DEFAULT_MODEL = "claude-sonnet-4-6"
 
+# Models that reject a forced tool_choice ("tool"/"any") and think by default.
+# For these, structured output uses tool_choice "auto" with a prompt instruction
+# to call the tool, and thinking is turned off up front with "between_tools".
+# See https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide
+NO_FORCED_TOOL_MODELS = frozenset({"claude-sonnet-5-5"})
+
+
+def structured_tool_params(model: str, tool_name: str) -> dict:
+    """Request parameters that make `model` answer through the tool `tool_name`."""
+    if model in NO_FORCED_TOOL_MODELS:
+        return {
+            "tool_choice": {"type": "auto"},
+            "thinking": {"type": "between_tools"},
+        }
+    return {"tool_choice": {"type": "tool", "name": tool_name}}
+
+
+def tool_call_instruction(tool_name: str) -> str:
+    """Prompt line asking for the answer through `tool_name` (for models without forced tool use)."""
+    return f"Record your answer by calling the {tool_name} tool. Do not answer in plain text."
+
 
 def get_anthropic_client(api_key: Optional[str] = None) -> anthropic.Anthropic:
     """

@@ -14,7 +14,15 @@ import logging
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from lib.llm import DEFAULT_MODEL, _pydantic_to_tool_schema, call_llm_parse_async, get_anthropic_client
+from lib.llm import (
+    DEFAULT_MODEL,
+    NO_FORCED_TOOL_MODELS,
+    _pydantic_to_tool_schema,
+    call_llm_parse_async,
+    get_anthropic_client,
+    structured_tool_params,
+    tool_call_instruction,
+)
 from lib.stats import format_time
 
 logger = logging.getLogger(__name__)
@@ -23,6 +31,24 @@ logger = logging.getLogger(__name__)
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from lib.cache import CacheManager
+
+
+def _require_all_properties(schema: dict) -> dict:
+    """Mark every property of every object in a JSON schema as required.
+
+    Strict tool use lets the model leave out optional properties, and it does:
+    a list field with a default (e.g. findings) comes back missing. Optional
+    fields stay nullable through their anyOf/null type, so requiring them is safe.
+    """
+    if isinstance(schema, dict):
+        if schema.get("type") == "object" and "properties" in schema:
+            schema["required"] = list(schema["properties"])
+        for value in schema.values():
+            _require_all_properties(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            _require_all_properties(item)
+    return schema
 
 
 def format_batch_request(
@@ -73,6 +99,10 @@ def format_batch_request(
     if model is None:
         model = DEFAULT_MODEL
 
+    # Models without forced tool use need to be asked for the tool call
+    if response_format and not tools and model in NO_FORCED_TOOL_MODELS:
+        prompt = f"{prompt}\n\n{tool_call_instruction(response_format.__name__)}"
+
     # Build user message content
     if user_cached_prefix:
         # Use multi-part content with cache_control on the shared prefix
@@ -104,8 +134,16 @@ def format_batch_request(
     elif response_format:
         # Structured output via Pydantic model
         tool = _pydantic_to_tool_schema(response_format)
+        if model in NO_FORCED_TOOL_MODELS:
+            # Without forced tool use, a strict tool keeps the input on schema
+            # (nested lists otherwise come back malformed). transform_schema moves
+            # bounds such as ge/le, which strict mode rejects, into descriptions;
+            # the Pydantic model still enforces them when results are parsed.
+            from anthropic import transform_schema
+            schema = _require_all_properties(transform_schema(response_format))
+            tool = {**tool, "input_schema": schema, "strict": True}
         params["tools"] = [tool]
-        params["tool_choice"] = {"type": "tool", "name": tool["name"]}
+        params.update(structured_tool_params(model, tool["name"]))
     # If neither tools nor response_format, no tools in request
 
     # Add system message with cache_control for prompt caching
