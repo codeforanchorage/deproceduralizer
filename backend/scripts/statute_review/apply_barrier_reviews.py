@@ -94,7 +94,7 @@ def build_note(review: dict, original_severity: int, review_date: date) -> str:
         lines.append(f"Read: {', '.join(review['statutes_checked'])}. "
                      f"Statute mandate: {review['statute_mandate'].replace('_', ' ')}.")
     if review['text_differs_from_official']:
-        lines.append("Our copy of this section differs from the akleg.gov text; "
+        lines.append("Our copy of this section differs from the official text; "
                      "the finding rests at least partly on that difference.")
     if review['factual_errors']:
         lines.append("Errors in the finding: " + ' | '.join(review['factual_errors']))
@@ -183,7 +183,7 @@ def main():
         print(f"  Invalid issue ids (first 20): {invalid[:20]}")
     print(f"Verdicts: {dict(Counter(r['verdict'] for r in reviews.values()))}")
     print(f"Reviewed severities: {dict(sorted(Counter(r['final_severity'] for r in reviews.values()).items()))}")
-    print(f"Text differs from akleg.gov: {sum(r['text_differs_from_official'] for r in reviews.values())}")
+    print(f"Text differs from the official text: {sum(r['text_differs_from_official'] for r in reviews.values())}")
 
     outcome = apply_reviews(args.state, reviews, args.execute)
     print(f"\n{dict(outcome)}")
