@@ -73,9 +73,21 @@ export function isValidJurisdiction(jurisdiction: string): jurisdiction is Juris
 }
 
 /**
- * Default jurisdiction when none is selected
+ * Reads a site's default jurisdiction from its environment setting. An unset
+ * or unknown value gives 'ny', the default before the setting existed.
  */
-export const DEFAULT_JURISDICTION: JurisdictionCode = 'ny';
+export function resolveDefaultJurisdiction(value: string | undefined): JurisdictionCode {
+  const code = value?.trim().toLowerCase();
+  return code && isValidJurisdiction(code) ? code : 'ny';
+}
+
+/**
+ * Default jurisdiction when none is selected. Each deployment sets its own
+ * with NEXT_PUBLIC_DEFAULT_JURISDICTION (read at build time).
+ */
+export const DEFAULT_JURISDICTION: JurisdictionCode = resolveDefaultJurisdiction(
+  process.env.NEXT_PUBLIC_DEFAULT_JURISDICTION,
+);
 
 /**
  * Get jurisdiction config with fallback to default jurisdiction
