@@ -34,19 +34,22 @@ export function HomeHero({ stats, stateStats, guidanceTotal, barrierTotal, barri
         </p>
 
         {/* Stat blocks */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-4">
+        <div className={`grid grid-cols-2 ${guidanceTotal > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-6 mt-4`}>
           <div>
             <p className="text-4xl font-bold tracking-tight text-[var(--color-text)]">
               {stats.totalDocuments.toLocaleString()}
             </p>
             <p className="text-sm text-[var(--color-text-muted)]">regulations scanned</p>
           </div>
-          <div>
-            <p className="text-4xl font-bold tracking-tight text-[var(--color-primary)]">
-              {guidanceTotal.toLocaleString()}
-            </p>
-            <p className="text-sm text-[var(--color-text-muted)]">guidance documents</p>
-          </div>
+          {/* A site with no guidance loaded shows three figures, not a zero. */}
+          {guidanceTotal > 0 && (
+            <div>
+              <p className="text-4xl font-bold tracking-tight text-[var(--color-primary)]">
+                {guidanceTotal.toLocaleString()}
+              </p>
+              <p className="text-sm text-[var(--color-text-muted)]">guidance documents</p>
+            </div>
+          )}
           <div>
             <p className="text-4xl font-bold tracking-tight text-[var(--color-warning)]">
               {totalIssues.toLocaleString()}

@@ -153,6 +153,9 @@ export class StatutesRepository extends BaseRepository {
       WHERE s.jurisdiction = ${stateUpper}
         AND s.parent_id IS NULL
       ORDER BY
+        -- Anchorage Charter articles carry Roman numerals, which do not sort
+        -- naturally (IX before V); their source order is the published order.
+        CASE WHEN s.jurisdiction = 'ANC' THEN s.source_index END NULLS LAST,
         natural_sort_num(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
         natural_sort_alpha(COALESCE(s.njsa_title, s.nycls_law_id, s.aks_title, s.citation)) NULLS LAST,
         s.title NULLS LAST

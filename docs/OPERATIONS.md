@@ -1047,6 +1047,8 @@ Filters Barrier findings into actionable recommendations through multi-round LLM
 
 | Command | Purpose |
 |---------|---------|
+| `cd backend && python3 scripts/hosted_reviews.py save --database-url-env NAME --out FILE.json` | Before refreshing a hosted database with `pg_restore --clean`: save what people entered on the site (touched barrier findings, compliance analyses and fines with all review and developer fields; bookmarks, markers, notes, tags, prompt feedback, share links, tier reviews; documents a person excluded). `NAME` is the environment variable holding the connection string. Stops if definitions or incorporated standards have reviews, which it does not carry over |
+| `cd backend && python3 scripts/hosted_reviews.py apply --database-url-env NAME --in FILE.json` | After the restore: put the saved work back (dry run; add `--execute` to write). Rows are matched by document URL plus category, issue type or penalty, so a finding re-created by a pipeline re-run is found again; the reviewer's version wins on a touched finding. Rows whose finding no longer exists go to `FILE.unmatched.json`. Safe to run twice |
 | `cd backend && python3 -m scripts.fix_fabricated_quotes --execute` | Fix remaining fabricated justification_quotes in fines activity classifications |
 | `cd backend && python3 -m scripts.research_pipeline.resume_guidance_run` | Resume a guidance research pipeline run safely after a crash (checks in-flight batches, polls to completion, then re-runs pipeline) |
 | `cd backend && python3 -m scripts.research_pipeline.resume_guidance_run --check-only` | Check status of in-flight batches without running anything |

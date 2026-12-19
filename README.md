@@ -533,6 +533,7 @@ pg_restore -d "$NEON_DIRECT_URL" --no-owner --no-privileges -j 4 hosted.dump
 
 - Excluding those two tables took the December 2026 database from 1.3 GB to about 450 MB (Neon's reported size), inside the 1 GB of storage Neon's Free plan allows per project. The restore reports two skipped foreign keys from `compliance_issue_analyses` to `prompt_templates`; that is expected.
 - Use the pooled connection string for the app and the direct one for restores and migrations.
+- **Refreshing a database people have reviewed in:** a restore with `--clean` replaces every table, including reviews, notes and bookmarks entered on the site. Save them first and put them back afterwards with `backend/scripts/hosted_reviews.py` (`save` before the restore, `apply` after it; see `docs/OPERATIONS.md`). A finding a person has touched keeps their version; untouched findings take the refreshed content.
 - Give Preview deployments their own Neon branch so test edits never reach production data.
 
 ## Data Coverage
