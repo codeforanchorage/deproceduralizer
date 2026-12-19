@@ -698,6 +698,8 @@ test.describe('Review Card Text Viewers', () => {
     // Use the specific placeholder for the Barrier composer search input
     const searchInput = page.getByPlaceholder(/NYCRR.*fire safety/i);
     await expect(searchInput).toBeVisible({ timeout: 5000 });
+    // The composer opens on the site's default jurisdiction, which a deployment can change.
+    await page.getByRole('button', { name: 'NY', exact: true }).click();
     await searchInput.fill('10 NYCRR');
 
     // Wait for search results dropdown (buttons with FileText icon inside result container)
