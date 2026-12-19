@@ -6,6 +6,7 @@ import { getBookmarkCounts } from '@/lib/actions/bookmarks';
 import { FinesClient } from '@/components/fines/FinesClient';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Container } from '@/components/layout/Container';
+import { Alert } from '@/components/ui';
 import { JURISDICTION_CONFIG, isValidJurisdiction } from '@/types/state';
 
 interface FinesPageProps {
@@ -53,7 +54,12 @@ export default async function FinesPage({ params }: FinesPageProps) {
           ) : undefined
         }
       />
-      <Container size="2xl" className="py-6">
+      <Container size="2xl" className="py-6 space-y-4">
+        {stats !== null && stats.total === 0 && (
+          <Alert variant="info">
+            Fines and fees have not been extracted for {stateConfig.name} yet, so this page is empty.
+          </Alert>
+        )}
         <FinesClient
           jurisdiction={stateCode}
           stats={stats}

@@ -1,5 +1,7 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { Alert } from '@/components/ui';
 import { getPriorityPicks, getAnalysisFilterStats } from '@/lib/actions/analysis';
 import { getAnalyticsSummary } from '@/lib/actions/analytics-metrics';
 import { AnalysisDashboard, PipelineSourceTabs } from '@/components/analysis';
@@ -51,6 +53,13 @@ export default async function AnalysisPage({ params, searchParams }: AnalysisPag
         description="View research pipeline progression, tier distributions, and classification outcomes"
       />
       <Container size="2xl" className="py-6">
+        {summaryResult.success && total === 0 && !isGuidance && (
+          <Alert variant="info" className="mb-4">
+            The compliance research pipeline has not been run for {stateConfig.name} yet, so this page is empty.
+            Its findings so far are in the{' '}
+            <Link href={`/${state}/barriers`} className="underline">barrier analysis</Link>.
+          </Alert>
+        )}
         <Suspense fallback={null}>
           <PipelineSourceTabs />
         </Suspense>

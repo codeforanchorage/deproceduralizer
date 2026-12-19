@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Container } from './Container';
 
 interface FooterProps {
@@ -49,54 +50,28 @@ export function Footer({ className = '' }: FooterProps) {
             </div>
 
             {/* Right side - Links */}
-            <div className="flex flex-wrap gap-6 text-sm">
-              <div>
-                <h3 className="font-medium mb-2 text-white/90">Resources</h3>
-                <ul className="space-y-1 text-white/70">
-                  <li>
-                    <a
-                      href="https://github.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-white transition-colors"
-                    >
-                      Documentation
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="https://github.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-white transition-colors"
-                    >
-                      GitHub
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="font-medium mb-2 text-white/90">Legal</h3>
-                <ul className="space-y-1 text-white/70">
-                  <li>
-                    <a
-                      href="#"
-                      className="hover:text-white transition-colors"
-                    >
-                      Accessibility
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="#"
-                      className="hover:text-white transition-colors"
-                    >
-                      Privacy Policy
-                    </a>
-                  </li>
-                </ul>
-              </div>
+            <div className="text-sm">
+              <h3 className="font-medium mb-2 !text-base !text-white/90">Resources</h3>
+              <ul className="space-y-1">
+                <li>
+                  <Link
+                    href="/onboarding"
+                    className="!text-white/70 hover:!text-white transition-colors"
+                  >
+                    Getting started
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/codeforanchorage/deproceduralizer"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="!text-white/70 hover:!text-white transition-colors"
+                  >
+                    GitHub
+                  </a>
+                </li>
+              </ul>
             </div>
           </div>
 
@@ -110,7 +85,7 @@ export function Footer({ className = '' }: FooterProps) {
                   href="https://www.recodingamerica.fund"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-white/80 hover:text-white underline"
+                  className="!text-white/80 hover:!text-white underline"
                 >
                   Recoding America Fund
                 </a>

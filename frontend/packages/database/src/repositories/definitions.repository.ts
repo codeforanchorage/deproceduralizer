@@ -8,12 +8,13 @@ import { JurisdictionCode, formatAmcCitation, normalizeJurisdiction } from '../s
 
 /**
  * Definitions carry no jurisdiction column; they are scoped by the source URL of the
- * regulation they were extracted from (Cornell LII paths). Alaska and New York have
- * their own path; every other jurisdiction keeps the historical New Jersey fallback.
+ * regulation they were extracted from (Cornell LII paths, eCode360 for Anchorage).
+ * Alaska, Anchorage and New York have their own pattern; every other jurisdiction keeps the historical New Jersey fallback.
  */
 const DEFINITION_URL_PATTERNS: Partial<Record<string, string>> = {
   ny: '%new-york%',
   ak: '%/regulations/alaska%',
+  anc: '%ecode360.com%',
 };
 
 function definitionUrlPattern(jurisdiction: string): string {

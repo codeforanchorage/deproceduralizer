@@ -121,7 +121,12 @@ export default async function DefinitionsPage({ params, searchParams }: PageProp
         description={`Browse and search ${stats.total.toLocaleString()} regulatory definitions from ${stateConfig.regulationsLabel}`}
       />
 
-      <Container size="2xl" className="py-6">
+      <Container size="2xl" className="py-6 space-y-4">
+        {statsResult.data.total === 0 && (
+          <Alert variant="info">
+            Definitions have not been extracted for {stateConfig.name} yet, so this page is empty.
+          </Alert>
+        )}
         <GlossaryClient
           jurisdiction={stateCode}
           initialData={{

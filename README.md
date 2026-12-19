@@ -511,7 +511,7 @@ python scripts/generate_prompt_types.py
 Project settings that matter:
 
 - **Root Directory:** `frontend/apps/web`. The install and build commands come from `frontend/apps/web/vercel.json`.
-- **Environment variables:** `DATABASE_URL` (a Neon pooled connection string) and `SITE_PASSWORD`, for both Production and Preview. Optionally `NEXT_PUBLIC_DEFAULT_JURISDICTION` (`ny`, `nj`, `nyc`, `ak` or `anc`; default `ny`), the jurisdiction the site opens on; it is read at build time, so redeploy after changing it. Several sites can run from this one repository, each a Vercel project with its own database, password and default jurisdiction.
+- **Environment variables:** `DATABASE_URL` (a Neon pooled connection string) and `SITE_PASSWORD`, for both Production and Preview. Optionally `NEXT_PUBLIC_DEFAULT_JURISDICTION` (`ny`, `nj`, `nyc`, `ak` or `anc`; default `ny`), the jurisdiction the site opens on; and `NEXT_PUBLIC_SITE_JURISDICTIONS` (a comma-separated list such as `ak,anc`; default all), the jurisdictions the site offers. Both are read at build time, so redeploy after changing them. Several sites can run from this one repository, each a Vercel project with its own database, password and default jurisdiction.
 - **GitHub connection:** the Vercel GitHub app must be installed on the repository's owner. Vercel's Hobby plan will not deploy a private repository owned by an organization.
 - **Hobby plan limits:** an Edge Function may not exceed 1 MB, which is why the Open Graph image is rendered on the Node.js runtime at build time.
 - **Preview deployments skip the site password** (see Authentication in `CLAUDE.md`), so keep Vercel Authentication on for previews under Deployment Protection.

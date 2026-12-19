@@ -2,10 +2,29 @@
  * Jurisdiction type definitions for multi-jurisdiction regulatory document support
  */
 import type { JurisdictionCode } from '@deproceduralizer/database/schema';
-import { VALID_JURISDICTIONS } from '@deproceduralizer/database/schema';
+import { VALID_JURISDICTIONS as ALL_JURISDICTIONS } from '@deproceduralizer/database/schema';
 
 export type { JurisdictionCode };
-export { VALID_JURISDICTIONS };
+
+/**
+ * Reads the jurisdictions a site offers from its environment setting, a
+ * comma-separated list of codes. An unset list, or one with no known code,
+ * gives every jurisdiction.
+ */
+export function resolveSiteJurisdictions(value: string | undefined): JurisdictionCode[] {
+  const wanted = (value ?? '').split(',').map((code) => code.trim().toLowerCase());
+  const chosen = ALL_JURISDICTIONS.filter((code) => wanted.includes(code));
+  return chosen.length > 0 ? chosen : ALL_JURISDICTIONS;
+}
+
+/**
+ * The jurisdictions this site offers: every list, selector and route uses it.
+ * Each deployment can narrow it with NEXT_PUBLIC_SITE_JURISDICTIONS (read at
+ * build time); the others then return "not found".
+ */
+export const VALID_JURISDICTIONS: JurisdictionCode[] = resolveSiteJurisdictions(
+  process.env.NEXT_PUBLIC_SITE_JURISDICTIONS,
+);
 
 export interface JurisdictionConfig {
   name: string;
@@ -74,11 +93,17 @@ export function isValidJurisdiction(jurisdiction: string): jurisdiction is Juris
 
 /**
  * Reads a site's default jurisdiction from its environment setting. An unset
- * or unknown value gives 'ny', the default before the setting existed.
+ * or unknown value gives 'ny', the default before the setting existed, or the
+ * first jurisdiction the site offers when it does not offer 'ny'.
  */
-export function resolveDefaultJurisdiction(value: string | undefined): JurisdictionCode {
+export function resolveDefaultJurisdiction(
+  value: string | undefined,
+  offered: JurisdictionCode[] = VALID_JURISDICTIONS,
+): JurisdictionCode {
   const code = value?.trim().toLowerCase();
-  return code && isValidJurisdiction(code) ? code : 'ny';
+  return offered.find((candidate) => candidate === code)
+    ?? offered.find((candidate) => candidate === 'ny')
+    ?? offered[0];
 }
 
 /**

@@ -3,6 +3,7 @@ import { AlertTriangle, FileText, DollarSign, Scale, ArrowRight } from 'lucide-r
 import { Card } from '@/components/ui/Card';
 import type { JurisdictionCode } from '@/types/state';
 import { ISSUE_TYPE_LABELS } from '@/types/regulation';
+import { getCategoryLabel } from '@/lib/constants/barrier';
 
 interface RegulatoryLandscapeProps {
   complianceStats: { total: number; unreviewed: number; byType: Record<string, number> };
@@ -102,7 +103,7 @@ export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats
           barrierStats
             ? [
                 barrierStats.unreviewed > 0 ? `${barrierStats.unreviewed.toLocaleString()} unreviewed` : null,
-                barrierStats.topCategory ? `Top: ${barrierStats.topCategory}` : null,
+                barrierStats.topCategory ? `Top: ${getCategoryLabel(barrierStats.topCategory)}` : null,
               ].filter(Boolean).join(' · ') || null
             : null
         }
