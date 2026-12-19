@@ -131,7 +131,7 @@ export function getReviewPageConfig(
     case 'definitions':
       return {
         title: `Review ${stateName} Definitions`,
-        description: 'Review and correct LLM-extracted definitions',
+        description: 'Review and correct definitions extracted from the text',
       };
     case 'compliance':
       return {
