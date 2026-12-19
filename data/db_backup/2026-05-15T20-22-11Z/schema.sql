@@ -168,6 +168,8 @@ DECLARE
   target_analysis_id BIGINT;
   new_composite REAL;
   new_cluster_count INTEGER;
+  new_max_severity INTEGER;
+  new_category_count INTEGER;
 BEGIN
   -- Determine which analysis_id to recalculate
   IF TG_OP = 'DELETE' THEN
@@ -188,8 +190,10 @@ BEGIN
         'CASCADE_OF_RIGIDITY',
         'UNFUNDED_MANDATE'
       )
-    )
-  INTO new_composite, new_cluster_count
+    ),
+    COALESCE(MAX(severity), 0),
+    COUNT(*)
+  INTO new_composite, new_cluster_count, new_max_severity, new_category_count
   FROM barrier_issues
   WHERE analysis_id = target_analysis_id;
 
@@ -197,7 +201,9 @@ BEGIN
   SET
     composite_burden = new_composite,
     structural_cluster_count = new_cluster_count,
-    adjusted_burden = new_composite * (1 + 0.1 * new_cluster_count)
+    adjusted_burden = new_composite * (1 + 0.1 * new_cluster_count),
+    max_severity = new_max_severity,
+    num_categories_found = new_category_count
   WHERE id = target_analysis_id;
 
   RETURN COALESCE(NEW, OLD);

@@ -163,8 +163,8 @@ Barrier single-pass pipeline analysis results. One row per document analyzed.
 | `has_implementation_issues` | boolean | Final determination |
 | `overall_complexity` | varchar(10) | HIGH/MEDIUM/LOW |
 | `summary` | text | Analysis summary |
-| `max_severity` | integer | Highest severity across categories |
-| `num_categories_found` | integer | Count of categories found |
+| `max_severity` | integer | Highest severity across this analysis's findings (kept current by the burden trigger) |
+| `num_categories_found` | integer | Number of findings, one per category (kept current by the burden trigger) |
 
 **Composite Burden Scores** (auto-maintained by `trg_barrier_issues_burden_recalc` trigger)
 
@@ -186,7 +186,7 @@ Barrier single-pass pipeline analysis results. One row per document analyzed.
 
 **Indexes:** `barrier_analyses_document_id_unique` (partial, WHERE document_id IS NOT NULL), `barrier_analyses_guidance_document_id_unique` (partial, WHERE guidance_document_id IS NOT NULL), `idx_barrier_analyses_state`, `idx_barrier_analyses_run_id`, `idx_barrier_analyses_adjusted_burden_desc` (adjusted_burden DESC NULLS LAST)
 
-**Trigger:** `trg_barrier_issues_burden_recalc` — fires AFTER INSERT/UPDATE/DELETE on `barrier_issues`, recalculates `composite_burden`, `structural_cluster_count`, and `adjusted_burden` for the parent analysis. Function: `recalculate_barrier_burden()`.
+**Trigger:** `trg_barrier_issues_burden_recalc` — fires AFTER INSERT/UPDATE/DELETE on `barrier_issues`, recalculates `composite_burden`, `structural_cluster_count`, `adjusted_burden`, `max_severity` and `num_categories_found` for the parent analysis, so a severity changed by a review shows on the Burden Index (the last two since migration `0096_barrier_max_severity_recalc.sql`). Function: `recalculate_barrier_burden()`.
 
 ## barrier_issues
 
