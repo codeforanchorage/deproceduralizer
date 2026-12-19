@@ -1,4 +1,4 @@
-import { eq, and, asc, desc, sql, count, like, ilike, gte, lt, inArray, ne, isNotNull } from 'drizzle-orm';
+import { eq, and, asc, desc, sql, count, like, ilike, gte, lt, inArray, ne, isNotNull, type AnyColumn, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { BaseRepository } from './base.repository';
 import { definitions, Definition, DeveloperStatus, ResolutionType, Developer } from '../schema/definitions';
@@ -13,12 +13,21 @@ import { JurisdictionCode, formatAmcCitation, normalizeJurisdiction } from '../s
  */
 const DEFINITION_URL_PATTERNS: Partial<Record<string, string>> = {
   ny: '%new-york%',
-  ak: '%/regulations/alaska%',
+  ak: '%(/regulations/alaska|akleg.gov)%',
   anc: '%ecode360.com%',
 };
 
 function definitionUrlPattern(jurisdiction: string): string {
   return DEFINITION_URL_PATTERNS[jurisdiction.toLowerCase()] ?? '%new-jersey%';
+}
+
+/**
+ * Matches a definition's URL against a jurisdiction's pattern. SIMILAR TO keeps
+ * LIKE's % wildcard and adds alternation, which Alaska needs: its sections come
+ * from two sites.
+ */
+function urlMatches(column: AnyColumn, pattern: string): SQL {
+  return sql`${column} SIMILAR TO ${pattern}`;
 }
 
 export interface DefinitionWithContext extends Definition {
@@ -578,7 +587,7 @@ export class DefinitionsRepository extends BaseRepository {
     }
 
     // State filter via URL pattern
-    conditions.push(like(definitions.url, jurisdictionPattern));
+    conditions.push(urlMatches(definitions.url, jurisdictionPattern));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -735,7 +744,7 @@ export class DefinitionsRepository extends BaseRepository {
    */
   async getStats(jurisdiction: JurisdictionCode): Promise<DefinitionStats> {
     const jurisdictionPattern = definitionUrlPattern(jurisdiction);
-    const jurisdictionCondition = like(definitions.url, jurisdictionPattern);
+    const jurisdictionCondition = urlMatches(definitions.url, jurisdictionPattern);
 
     // Get total count
     const [{ count: total }] = await this.db
@@ -842,7 +851,7 @@ export class DefinitionsRepository extends BaseRepository {
       .from(definitions)
       .leftJoin(regulatoryDocuments, eq(definitions.url, regulatoryDocuments.url))
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         ilike(definitions.term, `%${term}%`)
       ))
       .orderBy(asc(definitions.term))
@@ -918,7 +927,7 @@ export class DefinitionsRepository extends BaseRepository {
         count: sql<number>`count(*)::int`,
       })
       .from(definitions)
-      .where(like(definitions.url, jurisdictionPattern))
+      .where(urlMatches(definitions.url, jurisdictionPattern))
       .groupBy(sql`upper(left(${definitions.term}, 1))`)
       .orderBy(sql`upper(left(${definitions.term}, 1))`);
 
@@ -938,7 +947,7 @@ export class DefinitionsRepository extends BaseRepository {
       .selectDistinct({ scope: definitions.scope })
       .from(definitions)
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         sql`${definitions.scope} is not null`
       ))
       .orderBy(asc(definitions.scope));
@@ -960,7 +969,7 @@ export class DefinitionsRepository extends BaseRepository {
     const offset = (page - 1) * pageSize;
     const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
-    const conditions: ReturnType<typeof eq>[] = [like(definitions.url, jurisdictionPattern)];
+    const conditions: ReturnType<typeof eq>[] = [urlMatches(definitions.url, jurisdictionPattern)];
 
     if (search) {
       conditions.push(ilike(definitions.normalizedTerm, `%${search.toLowerCase()}%`));
@@ -1130,7 +1139,7 @@ export class DefinitionsRepository extends BaseRepository {
       .from(definitions)
       .leftJoin(regulatoryDocuments, eq(definitions.url, regulatoryDocuments.url))
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         eq(definitions.normalizedTerm, normalizedTerm)
       ))
       .orderBy(desc(definitions.definitionOverlap), asc(definitions.term));
@@ -1381,21 +1390,21 @@ export class DefinitionsRepository extends BaseRepository {
       .select({ count: count() })
       .from(definitionDocumentOccurrences)
       .innerJoin(definitions, eq(definitionDocumentOccurrences.definitionId, definitions.id))
-      .where(like(definitions.url, jurisdictionPattern));
+      .where(urlMatches(definitions.url, jurisdictionPattern));
 
     // Definitions with occurrences
     const [defsResult] = await this.db
       .select({ count: sql<number>`count(distinct ${definitionDocumentOccurrences.definitionId})` })
       .from(definitionDocumentOccurrences)
       .innerJoin(definitions, eq(definitionDocumentOccurrences.definitionId, definitions.id))
-      .where(like(definitions.url, jurisdictionPattern));
+      .where(urlMatches(definitions.url, jurisdictionPattern));
 
     // Documents with occurrences
     const [docsResult] = await this.db
       .select({ count: sql<number>`count(distinct ${definitionDocumentOccurrences.documentId})` })
       .from(definitionDocumentOccurrences)
       .innerJoin(definitions, eq(definitionDocumentOccurrences.definitionId, definitions.id))
-      .where(like(definitions.url, jurisdictionPattern));
+      .where(urlMatches(definitions.url, jurisdictionPattern));
 
     return {
       totalLinks: linksResult?.count ?? 0,
@@ -1439,7 +1448,7 @@ export class DefinitionsRepository extends BaseRepository {
     const offset = (page - 1) * pageSize;
     const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
-    const conditions: ReturnType<typeof eq>[] = [like(definitions.url, jurisdictionPattern)];
+    const conditions: ReturnType<typeof eq>[] = [urlMatches(definitions.url, jurisdictionPattern)];
 
     if (reviewStatus) {
       conditions.push(eq(definitions.reviewStatus, reviewStatus));
@@ -1689,7 +1698,7 @@ export class DefinitionsRepository extends BaseRepository {
       .selectDistinct({ scope: definitions.scope })
       .from(definitions)
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         sql`${definitions.scope} IS NOT NULL AND ${definitions.scope} != ''`
       ))
       .orderBy(asc(definitions.scope))
@@ -1971,7 +1980,7 @@ export class DefinitionsRepository extends BaseRepository {
         count: sql<number>`count(*)::int`,
       })
       .from(definitions)
-      .where(like(definitions.url, jurisdictionPattern))
+      .where(urlMatches(definitions.url, jurisdictionPattern))
       .groupBy(definitions.reviewStatus);
 
     const stats: Record<string, number> = {};
@@ -2009,7 +2018,7 @@ export class DefinitionsRepository extends BaseRepository {
     const offset = (page - 1) * pageSize;
 
     const whereClause = and(
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       eq(definitions.reviewStatus, 'corrected')
     );
 
@@ -2177,7 +2186,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Base condition: reviewed definitions only
     const reviewedCondition = and(
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       ne(definitions.reviewStatus, 'unreviewed')
     );
 
@@ -2245,7 +2254,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build conditions: reviewed definitions only
     const conditions = [
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       ne(definitions.reviewStatus, 'unreviewed'),
     ];
 
@@ -2438,7 +2447,7 @@ export class DefinitionsRepository extends BaseRepository {
     const offset = (page - 1) * pageSize;
 
     const conditions = [
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       eq(definitions.developerStatus, 'need_more_info'),
     ];
 
@@ -2589,7 +2598,7 @@ export class DefinitionsRepository extends BaseRepository {
     const jurisdictionPattern = definitionUrlPattern(jurisdiction);
 
     const baseCondition = and(
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       eq(definitions.developerStatus, 'need_more_info')
     );
 
@@ -2638,7 +2647,7 @@ export class DefinitionsRepository extends BaseRepository {
     };
   }> {
     const jurisdictionPattern = definitionUrlPattern(jurisdiction);
-    const jurisdictionCondition = like(definitions.url, jurisdictionPattern);
+    const jurisdictionCondition = urlMatches(definitions.url, jurisdictionPattern);
 
     // Get total and unique terms
     const [totalResult] = await this.db
@@ -2821,8 +2830,8 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build base conditions for Query 1
     const query1Conditions = [
-      like(d1.url, jurisdictionPattern),
-      like(d2.url, jurisdictionPattern),
+      urlMatches(d1.url, jurisdictionPattern),
+      urlMatches(d2.url, jurisdictionPattern),
       isNotNull(d1.documentId),
       isNotNull(d2.documentId),
       ne(d1.documentId, d2.documentId), // Different source documents
@@ -2862,7 +2871,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build base conditions for Query 2
     const query2Conditions = [
-      like(d1.url, jurisdictionPattern),
+      urlMatches(d1.url, jurisdictionPattern),
       isNotNull(d1.scopeDocumentId),
       isNotNull(d1.documentId),
       isNotNull(d2.documentId),
@@ -2903,7 +2912,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build base conditions for Query 3
     const query3Conditions = [
-      like(d1.url, jurisdictionPattern),
+      urlMatches(d1.url, jurisdictionPattern),
       isNotNull(d1.documentId),
       isNotNull(d2.documentId),
     ];
@@ -3013,7 +3022,7 @@ export class DefinitionsRepository extends BaseRepository {
 
     // Build conditions
     const conditions = [
-      like(definitions.url, jurisdictionPattern),
+      urlMatches(definitions.url, jurisdictionPattern),
       isNotNull(definitions.documentId),
     ];
 
@@ -3110,7 +3119,7 @@ export class DefinitionsRepository extends BaseRepository {
       .innerJoin(definitionDocumentOccurrences, eq(definitions.id, definitionDocumentOccurrences.definitionId))
       .innerJoin(scopeDoc, eq(definitionDocumentOccurrences.documentId, scopeDoc.id))
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         isNotNull(definitions.scopeLevel),
         isNotNull(scopeDoc.hierarchyLevel)
       ))
@@ -3149,7 +3158,7 @@ export class DefinitionsRepository extends BaseRepository {
       .from(definitions)
       .innerJoin(regulatoryDocuments, eq(definitions.documentId, regulatoryDocuments.id))
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         isNotNull(definitions.documentId)
       ))
       .orderBy(
@@ -3244,7 +3253,7 @@ export class DefinitionsRepository extends BaseRepository {
       .from(definitions)
       .innerJoin(regulatoryDocuments, eq(definitions.documentId, regulatoryDocuments.id))
       .where(and(
-        like(definitions.url, jurisdictionPattern),
+        urlMatches(definitions.url, jurisdictionPattern),
         isNotNull(definitions.documentId),
         isNotNull(titleColumn)
       ))

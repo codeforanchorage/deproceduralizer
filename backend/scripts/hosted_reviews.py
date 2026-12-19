@@ -20,7 +20,8 @@ command line.
 What is saved:
 
 - Findings a person has touched, with every review and developer field:
-  barrier findings, compliance analyses and fines. "Touched" means reviewed_at
+  barrier findings, compliance analyses, fines and definitions (for a
+  definition, the corrected wording too). "Touched" means reviewed_at
   or developer_checked_at is set, which the site sets on every save and the
   pipelines never set. For a touched finding the reviewer's version wins: their
   status, notes, tags and severity replace whatever the refreshed content
@@ -34,12 +35,14 @@ What is saved:
 Rows are matched by what they are, not by id, so a finding is found again after
 a pipeline re-run gave it a new id: a document by jurisdiction and URL, a
 barrier finding by document and category, a compliance analysis by document and
-issue type, a fine by document, penalty type and quoted requirement. A saved
+issue type, a fine by document, penalty type and quoted requirement, a
+definition by document and the term as first extracted. A saved
 row whose finding no longer exists is written to FILE.unmatched.json and
 reported, never silently dropped.
 
-Not covered: reviews of definitions and of incorporated standards. `save` stops
-if it finds any, so they cannot be lost unnoticed.
+Not covered: reviews of incorporated standards (`save` stops if it finds any,
+so they cannot be lost unnoticed), and the scope document a reviewer picks for
+a definition, which the refresh sets again from the scope level.
 """
 
 import argparse
@@ -72,24 +75,42 @@ REVIEW_COLUMNS = (
 )
 TOUCHED = "(t.reviewed_at IS NOT NULL OR t.developer_checked_at IS NOT NULL)"
 
+# Everything a reviewer can change on a definition: a correction edits the
+# definition itself, not only its review fields.
+DEFINITION_COLUMNS = (
+    'term', 'verbatim_text', 'is_verbatim_text_complete', 'rephrased_definition', 'scope', 'scope_level',
+    'definition_type', 'is_cross_reference', 'reference_completeness', 'reference_target', 'original_values',
+    'review_status', 'reviewed_at', 'reviewer_name', 'justification_notes', 'team_notes',
+    'developer_status', 'developer_assigned', 'developer_notes', 'resolution_type',
+    'resolution_comments', 'developer_question', 'developer_checked_at',
+)
+
 # Findings: table -> the SQL expressions (over t = the finding, d = its
-# document) that identify a row across re-runs.
-FINDING_TABLES: dict[str, dict[str, str]] = {
+# document) that identify a row across re-runs, and the columns people write.
+FINDING_TABLES: dict[str, dict] = {
     'barrier_issues': {
-        'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'category': 't.category',
+        'key': {'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'category': 't.category'},
+        'columns': REVIEW_COLUMNS,
     },
     'compliance_issue_analyses': {
-        'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'issue_type': 't.issue_type',
+        'key': {'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'issue_type': 't.issue_type'},
+        'columns': REVIEW_COLUMNS,
     },
     'fines_fees_penalties': {
-        'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'penalty_type': 't.penalty_type',
-        'quote_hash': "md5(coalesce(t.requirement_quote, ''))",
+        'key': {'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url', 'penalty_type': 't.penalty_type',
+                'quote_hash': "md5(coalesce(t.requirement_quote, ''))"},
+        'columns': REVIEW_COLUMNS,
+    },
+    'definitions': {
+        # A correction may rename the term; the extractor's own term is kept in original_values.
+        'key': {'jurisdiction': 'd.jurisdiction', 'document_url': 'd.url',
+                'term': "lower(coalesce(t.original_values->>'term', t.term))"},
+        'columns': DEFINITION_COLUMNS,
     },
 }
 
 # Tables holding reviews this script does not carry over.
 UNCOVERED_REVIEW_TABLES = {
-    'definitions': "reviewed_at IS NOT NULL OR developer_checked_at IS NOT NULL",
     'incorporations_by_reference': "reviewed_at IS NOT NULL OR developer_checked_at IS NOT NULL",
 }
 
@@ -138,8 +159,8 @@ def key_text(key: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 def save_findings(cur: psycopg.Cursor, table: str) -> list[dict]:
-    columns = [c for c in REVIEW_COLUMNS if c in table_columns(cur, table)]
-    key_exprs = FINDING_TABLES[table]
+    columns = [c for c in FINDING_TABLES[table]['columns'] if c in table_columns(cur, table)]
+    key_exprs = FINDING_TABLES[table]['key']
     select_keys = ', '.join(f"{expr} AS key__{name}" for name, expr in key_exprs.items())
     select_cols = ', '.join(f"t.{c}" for c in columns)
     cur.execute(f"""
@@ -162,7 +183,7 @@ def finding_key_of(cur: psycopg.Cursor, table: str, row_id: Optional[int]) -> Op
     """The natural key of one finding, for rows in other tables that point at it."""
     if row_id is None:
         return None
-    key_exprs = FINDING_TABLES[table]
+    key_exprs = FINDING_TABLES[table]['key']
     select_keys = ', '.join(f"{expr} AS {name}" for name, expr in key_exprs.items())
     cur.execute(f"""
         SELECT {select_keys} FROM {table} t
@@ -290,7 +311,7 @@ class Applier:
         """The id of the one finding with this key; None when it is gone or ambiguous."""
         if not key:
             return None
-        key_exprs = FINDING_TABLES[table]
+        key_exprs = FINDING_TABLES[table]['key']
         conditions = ' AND '.join(f"{expr} IS NOT DISTINCT FROM %s" for expr in key_exprs.values())
         cur.execute(f"""
             SELECT t.id FROM {table} t JOIN regulatory_documents d ON d.id = t.document_id
