@@ -221,3 +221,22 @@ class TestBuildRecords:
         assert section['title'] == 'Anchorage Charter 4.01 - Power'
         assert section['anc_article'] == 'IV'
         assert section['content'] == 'The assembly legislates.'
+
+
+class TestRestoreFractions:
+    def test_denominators_go_back_under_their_numerators(self):
+        from scripts.anc_code_loader import restore_fractions
+        flat = ("C = [( C0 + C1 + C2 + C3 + C4 ) * 5 ]  \u2013 1, where: "
+                "\u2014 \u2014 \u2014 \u2014 \u2014 C1 C2 C3 C4 C5")
+        assert restore_fractions(flat) == (
+            "C = [( C0/C1 + C1/C2 + C2/C3 + C3/C4 + C4/C5 ) * 5 ]  \u2013 1, where:")
+
+    def test_text_is_unchanged_when_the_counts_disagree(self):
+        from scripts.anc_code_loader import restore_fractions
+        flat = "X = ( A + B + C ), where: \u2014 \u2014 D E"
+        assert restore_fractions(flat) == flat
+
+    def test_ordinary_text_is_unchanged(self):
+        from scripts.anc_code_loader import restore_fractions
+        text = "The fee ( base + surcharge ) is due on filing \u2014 see subsection B."
+        assert restore_fractions(text) == text

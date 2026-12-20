@@ -109,6 +109,8 @@ def save_analysis_results(
                         max_severity = EXCLUDED.max_severity,
                         num_categories_found = EXCLUDED.num_categories_found,
                         responsible_agency = EXCLUDED.responsible_agency,
+                        pipeline_version = EXCLUDED.pipeline_version,
+                        model_version = EXCLUDED.model_version,
                         updated_at = EXCLUDED.updated_at
                 """, (
                     doc_id, tracked.unit.jurisdiction.upper(), run_id,

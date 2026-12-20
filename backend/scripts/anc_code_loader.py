@@ -140,6 +140,33 @@ def split_history(text: str) -> Tuple[str, str]:
     return text[:start].strip(), note[1:-1].strip()
 
 
+# A sum of fractions that eCode360 flattened: the numerators stay in the formula and the
+# fraction bars and denominators trail the text, e.g. "( C0 + C1 ) * 5 ] - 1, where: — — C1 C2".
+_FLAT_FRACTIONS = re.compile(
+    r'\(\s*(?P<tops>\w+(?:\s*\+\s*\w+)+)\s*\)(?P<rest>.*?)\s*(?P<bars>(?:[\u2014\u2013]\s+){2,})(?P<bottoms>\w+(?:\s+\w+)*)\s*$',
+    re.DOTALL,
+)
+
+
+def restore_fractions(text: str) -> str:
+    """
+    Put denominators back under their numerators in a flattened sum of fractions.
+
+    Only when the numerators, the fraction bars and the denominators agree in
+    number; anything else is returned unchanged.
+    """
+    match = _FLAT_FRACTIONS.search(text)
+    if not match:
+        return text
+    tops = [t.strip() for t in match.group('tops').split('+')]
+    bottoms = match.group('bottoms').split()
+    bars = len(match.group('bars').split())
+    if not (len(tops) == len(bottoms) == bars):
+        return text
+    fractions = ' + '.join(f"{top}/{bottom}" for top, bottom in zip(tops, bottoms))
+    return f"{text[:match.start()]}( {fractions} ){match.group('rest')}"
+
+
 def split_at_list(text: str) -> Tuple[str, str]:
     """
     Split a node's own text where its list belongs: after the last colon.
@@ -159,7 +186,7 @@ def _render_children(children: List[Dict], depth: int) -> List[str]:
     indent = '  ' * depth
     for child in children:
         number = clean_number(child.get('number'))
-        text = (child.get('content') or '').strip()
+        text = restore_fractions((child.get('content') or '').strip())
         kids = child.get('children') or []
         if kids:
             before, after = split_at_list(text)
@@ -187,6 +214,7 @@ def render_section(node: Dict) -> Tuple[str, str]:
     if heading and text.startswith(heading):
         text = text[len(heading):].strip()
     text, history = split_history(text)
+    text = restore_fractions(text)
 
     children = node.get('children') or []
     if not children:

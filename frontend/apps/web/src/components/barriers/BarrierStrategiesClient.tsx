@@ -21,6 +21,13 @@ const TAB_OPTIONS: SegmentedControlOption<BarrierStrategyTabValue>[] = [
   { value: 'action-plan', label: 'Action Plan', icon: ClipboardList },
 ];
 
+function hasTournamentResults(results: TournamentResults | null): boolean {
+  if (!results) return false;
+  return (
+    results.pass1Patterns.length + results.pass2Patterns.length + results.namedFindings.length > 0
+  );
+}
+
 export interface BarrierStrategiesClientProps {
   jurisdiction: JurisdictionCode;
   stats: BarrierStrategyStats | null;
@@ -34,7 +41,15 @@ export function BarrierStrategiesClient({
   tournamentResults,
 }: BarrierStrategiesClientProps) {
   const [params, setParams] = useQueryStates(barrierStrategyParsers, { shallow: true });
-  const currentTab = params.tab as BarrierStrategyTabValue;
+  // The Recommendations tab is filled by the tournament pipeline. Until that has run
+  // there is nothing to show, so the tab is left out and its URL falls back to Overview.
+  const hasRecommendations = hasTournamentResults(tournamentResults);
+  const tabOptions = hasRecommendations
+    ? TAB_OPTIONS
+    : TAB_OPTIONS.filter((option) => option.value !== 'recommendations');
+  const requestedTab = params.tab as BarrierStrategyTabValue;
+  const currentTab: BarrierStrategyTabValue =
+    requestedTab === 'recommendations' && !hasRecommendations ? 'overview' : requestedTab;
 
   const handleTabChange = (tab: BarrierStrategyTabValue) => {
     setParams({ tab, page: 1 });
@@ -46,7 +61,7 @@ export function BarrierStrategiesClient({
   return (
     <div className="space-y-6">
       <SegmentedControl
-        options={TAB_OPTIONS}
+        options={tabOptions}
         value={currentTab}
         onChange={handleTabChange}
       />

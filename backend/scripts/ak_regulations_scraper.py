@@ -152,7 +152,10 @@ def parse_breadcrumb(soup: BeautifulSoup) -> Dict:
     if not breadcrumb:
         return result
 
-    texts = [t for t in (item.get_text(strip=True) for item in breadcrumb.find_all('li')) if t]
+    # LII's own navigation crumbs ("LII > State Regulations > Alaska Administrative Code")
+    # are not part of the code's hierarchy, and the site shows this path to readers.
+    texts = [t for t in (item.get_text(strip=True) for item in breadcrumb.find_all('li'))
+             if t and t not in _NAV_BREADCRUMBS]
     if texts:
         result['hierarchy_path'] = ' > '.join(texts)
 
