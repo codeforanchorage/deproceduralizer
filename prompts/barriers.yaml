@@ -21,7 +21,7 @@
 # Variables (template): citation, title, summary, cross_references, section_text
 
 analysis:
-  updated_at: "2026-12-11"
+  updated_at: "2026-12-19"
   description: |
     Single-pass enriched analysis. Each regulatory section is evaluated against
     all 18 categories with full context upfront: ancestor summaries, sibling
@@ -693,6 +693,12 @@ analysis:
        same section already provides. Check who the requirement falls on (an
        organization or an individual) and whether a clause narrows access or
        widens it. Alternative ways to qualify, and exceptions, widen access.
+       Before saying that a missed deadline or an unmet requirement means
+       automatic loss, read the whole section for a late-filing, good-cause,
+       extension, stay, refund or waiver clause, and name it if one exists.
+       Two different figures conflict only when they measure the same thing:
+       a 12-foot clearance to the curb and a 6-foot clearance to the building
+       are two rules, not an inconsistency.
 
     10. CALIBRATE SEVERITY.
        Independent review of these findings lowered the severity in nearly every
