@@ -19,27 +19,15 @@ export function GlobalSearch() {
   const currentJurisdiction = getJurisdictionFromPathname(pathname);
   const isHomepage = parseJurisdictionFromPathname(pathname) === null;
 
-  const [selectedJurisdiction, setSelectedJurisdiction] = useState<JurisdictionCode>(currentJurisdiction);
+  // A jurisdiction picked in the search box applies only on the page it was picked on.
+  const [picked, setPicked] = useState<{ pathname: string; jurisdiction: JurisdictionCode } | null>(null);
   const [isJurisdictionOpen, setIsJurisdictionOpen] = useState(false);
 
-  // On mount, read saved jurisdiction from localStorage for homepage
-  useEffect(() => {
-    if (isHomepage && typeof window !== 'undefined') {
-      const saved = localStorage.getItem(JURISDICTION_STORAGE_KEY) as JurisdictionCode | null;
-      if (saved && VALID_JURISDICTIONS.includes(saved)) {
-        setSelectedJurisdiction(saved);
-      }
-    }
-  }, [isHomepage]);
-
-  // When navigating to a jurisdiction page, sync from URL
-  useEffect(() => {
-    if (!isHomepage) {
-      setSelectedJurisdiction(currentJurisdiction);
-    }
-  }, [isHomepage, currentJurisdiction]);
-
-  const activeJurisdiction = isHomepage ? selectedJurisdiction : currentJurisdiction;
+  // Follow the URL. On pages that name no jurisdiction (the homepage) this is the
+  // site's default, the same one the header links there point to, until the visitor
+  // picks another in the search box itself.
+  const activeJurisdiction =
+    isHomepage && picked?.pathname === pathname ? picked.jurisdiction : currentJurisdiction;
   const jurisdictionAbbrev = getJurisdictionConfig(activeJurisdiction).abbrev;
 
   const [isOpen, setIsOpen] = useState(false);
@@ -47,10 +35,10 @@ export function GlobalSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleJurisdictionSelect = useCallback((jurisdiction: JurisdictionCode) => {
-    setSelectedJurisdiction(jurisdiction);
+    setPicked({ pathname, jurisdiction });
     localStorage.setItem(JURISDICTION_STORAGE_KEY, jurisdiction);
     setIsJurisdictionOpen(false);
-  }, []);
+  }, [pathname]);
 
   const handleSubmit = useCallback(() => {
     const trimmed = query.trim();
