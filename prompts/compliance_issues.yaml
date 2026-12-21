@@ -2410,7 +2410,7 @@ incorporation_by_reference:
 # =============================================================================
 
 fines_fees_penalties:
-  updated_at: "2026-03-10"
+  updated_at: "2026-12-20"
   # NOTE: This issue type uses BOTH the standard compliance_issues pipeline
   # AND a dedicated fines_fees_penalties table (via backend/scripts/fines_scanner.py)
   # for structured extraction. See issue #275.
@@ -2483,6 +2483,7 @@ fines_fees_penalties:
         "federal", "state", "county", "city", "village", "town", "authority", "judiciary", "generic".
         Most NY regulatory agencies are "state". Use "federal" for U.S. agencies, "authority" for quasi-governmental bodies,
         "judiciary" for courts, and "generic" if the level cannot be determined.
+        Use "city" for a municipal government (e.g., the Municipality of Anchorage); never "local" or "municipal".
       - violation_description: What triggers this fine/fee (brief description)
       - requirement_quote: Exact quote from the text establishing this charge
       - jurisdiction_level: The level of government imposing this charge: "federal", "state", "county", "local", or "other".

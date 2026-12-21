@@ -108,6 +108,18 @@ def get_title_agency_map(jurisdiction: str) -> dict[str, str]:
         return {}
 
 
+# Government that administers every rule of a jurisdiction, for jurisdictions
+# whose titles do not name an agency (a municipal code is the city's own).
+_JURISDICTION_GOVERNMENT: dict[str, str] = {
+    "ANC": "Municipality of Anchorage",
+}
+
+
+def jurisdiction_government(jurisdiction: str) -> str | None:
+    """Return the government that administers a jurisdiction's rules, if there is one."""
+    return _JURISDICTION_GOVERNMENT.get(jurisdiction.upper())
+
+
 def agency_for_document(jurisdiction: str, title_num, title_agency_map: dict[str, str] | None = None) -> str | None:
     """Get the responsible agency for a document based on its title number.
 

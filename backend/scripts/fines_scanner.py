@@ -26,7 +26,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent
 load_dotenv(PROJECT_ROOT / '.env')
 
 from lib.db import get_db_connection
-from lib.jurisdictions import VALID_JURISDICTIONS_LOWER, get_title_agency_map
+from lib.jurisdictions import VALID_JURISDICTIONS_LOWER, get_title_agency_map, jurisdiction_government
 from config import OUTPUTS_DIR
 
 from lib.batch import BatchManager
@@ -83,6 +83,10 @@ class FinesSearcher(BasePatternSearcher):
             title_num = match.get(f'{self.state_config.citation_prefix}_title')
             if title_num and str(title_num) in self._title_agency_map:
                 metadata_parts.append(f"Administering agency: {self._title_agency_map[str(title_num)]}")
+            elif jurisdiction_government(self.state_config.jurisdiction_code):
+                metadata_parts.append(
+                    f"Administering government: {jurisdiction_government(self.state_config.jurisdiction_code)}"
+                )
 
         if match.get('title'):
             metadata_parts.append(f"Document title: {match['title']}")

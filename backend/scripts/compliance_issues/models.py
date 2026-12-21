@@ -182,6 +182,34 @@ class FineFeePenaltyItem(BaseModel):
         description="Confidence (0.0-1.0) in responsible_agency attribution"
     )
 
+    @field_validator('agency_level', mode='before')
+    @classmethod
+    def normalize_agency_level(cls, v):
+        """Map a municipal government to 'city'; an unlisted level to 'generic'.
+
+        The model labels Anchorage 'local' or 'municipal', which would otherwise
+        throw away every charge found in the section.
+        """
+        if not isinstance(v, str):
+            return v
+        level = v.strip().lower()
+        if level in ('local', 'municipal', 'municipality'):
+            return 'city'
+        allowed = ('federal', 'state', 'county', 'city', 'village', 'town',
+                   'authority', 'judiciary', 'generic')
+        return level if level in allowed else 'generic'
+
+    @field_validator('jurisdiction_level', mode='before')
+    @classmethod
+    def normalize_jurisdiction_level(cls, v):
+        """Map a municipal level to 'local'; an unlisted level to None."""
+        if not isinstance(v, str):
+            return v
+        level = v.strip().lower()
+        if level in ('municipal', 'municipality', 'city', 'borough'):
+            return 'local'
+        return level if level in ('federal', 'state', 'county', 'local', 'other') else None
+
     @model_validator(mode='after')
     def validate_amount_range(self) -> 'FineFeePenaltyItem':
         """Swap amount_min and amount_max if inverted."""

@@ -74,7 +74,9 @@ Dynamic per-document: metadata block, regulation text, statute context.
 
 ## Agency Attribution
 
-For NYCRR regulations, the administering agency is derived from the title number using `lib.jurisdictions.get_title_agency_map()`. For guidance documents, the agency comes from the `guidance_documents` table.
+For NYCRR regulations, the administering agency is derived from the title number using `lib.jurisdictions.get_title_agency_map()`. For guidance documents, the agency comes from the `guidance_documents` table. Where titles name no agency and the jurisdiction has one government (Anchorage: `lib.jurisdictions.jurisdiction_government()`), the metadata gives that government instead; without it the model invents agencies (the first Anchorage run named "Albuquerque City Government").
+
+`agency_level` is not stored, only validated: the item model maps "local"/"municipal" to "city" and any other unlisted label to "generic", so an odd label no longer discards every charge in a section.
 
 The system prompt instructs the LLM to use the agency from document metadata when the specific agency cannot be determined from the text.
 
