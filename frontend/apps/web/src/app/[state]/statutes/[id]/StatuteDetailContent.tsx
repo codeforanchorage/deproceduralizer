@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { SearchableContent } from '@/components/ui/SearchableContent';
-import { normalizeLineBreaks } from '@/components/regulations';
+import { normalizeLineBreaks } from '@/lib/utils/line-breaks';
 
 interface StatuteDetailContentProps {
   content: string;

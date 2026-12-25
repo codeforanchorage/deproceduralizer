@@ -1,5 +1,7 @@
 'use client';
 
+import { normalizeLineBreaks } from '@/lib/utils/line-breaks';
+
 interface RegulationContentProps {
   content: string | null | undefined;
   /** Whether to show the heading (default: true) */
@@ -60,32 +62,6 @@ export function RegulationContent({
       </div>
     </div>
   );
-}
-
-/**
- * Collapse hard line breaks into spaces while preserving structural breaks.
- *
- * Source text from scraped statutes/regulations has fixed-width wrapping
- * at ~70 chars. Content may contain real newlines OR literal escaped "\n".
- *
- * Patterns:
- * - `\n ` (newline + leading space) = structural sub-section (e.g. " 2.", " (a)")
- * - `\n` followed by non-space = hard wrap artifact, collapse to space
- * - `\n\n` = paragraph break, preserve
- */
-export function normalizeLineBreaks(text: string): string {
-  // First, convert literal escaped \n sequences to real newlines
-  const unescaped = text.replace(/\\n/g, '\n');
-
-  return unescaped
-    .split(/\n{2,}/)
-    .map(paragraph =>
-      paragraph
-        .replace(/\n(?! )/g, ' ')
-        .replace(/ {2,}/g, ' ')
-        .trim()
-    )
-    .join('\n\n');
 }
 
 export default RegulationContent;

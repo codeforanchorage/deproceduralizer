@@ -2399,6 +2399,8 @@ import { RegulationContent } from '@/components/regulations';
 <RegulationContent content={regulation.content} truncateAt={500} heading="Content Preview" />
 ```
 
+Statute and regulation text goes through `normalizeLineBreaks` from `lib/utils/line-breaks.ts` before display. It rejoins lines only when the text is wrapped at a fixed column (NY statutes); text with one line per paragraph (Alaska, Anchorage) keeps its line breaks and indentation. Use it for any new block that shows source text.
+
 ### RegulationQuickStats
 
 Inline badges for quick overview:
