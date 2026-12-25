@@ -7,6 +7,7 @@ import { StatuteDetailSidebar } from './StatuteDetailSidebar';
 import { StatuteDetailContent } from './StatuteDetailContent';
 import { RegulationDetailLayout } from '@/app/[state]/regulations/[id]/RegulationDetailLayout';
 import { isValidJurisdiction } from '@/types/state';
+import { statuteCitationLabel } from '@/lib/formatters/statute-label';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function StatuteDetailPage({ params, searchParams }: PagePr
     <div className="bg-[var(--color-background)] min-h-screen">
       <PageHeader
         title={statute.title || 'Untitled Statute'}
-        description={statute.citation}
+        description={statuteCitationLabel(statute)}
       />
 
       <Container size="xl" className="py-6">

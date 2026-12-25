@@ -8,6 +8,7 @@ import { getEntityIcon } from '@/lib/constants/entity-types';
 const StatuteIcon = getEntityIcon('statute');
 import { LINK_TYPE_LABELS, MATCH_STATUS_LABELS } from '@/lib/constants/values';
 import { STATUTE_HIERARCHY_LEVEL_LABELS } from '@/lib/constants/hierarchy';
+import { statuteCitationLabel } from '@/lib/formatters/statute-label';
 import { StatuteSidebarWithNav } from './StatuteSidebarWithNav';
 import type { SectionConfig } from '@/hooks/useActiveSection';
 import type { StatuteWithLinks, StatuteAncestor, StatuteHierarchyNode } from '@deproceduralizer/database';
@@ -18,16 +19,6 @@ interface StatuteDetailSidebarProps {
   backUrl: string;
   ancestors: StatuteAncestor[];
   childStatutes: StatuteHierarchyNode[];
-}
-
-/**
- * Breadcrumb text for a statute. Some grouping rows store an internal key as
- * their citation (Alaska titles are "title:29"); show the title's lead
- * ("Title 29") for those instead.
- */
-function breadcrumbLabel(statute: { citation: string; title: string | null }): string {
-  if (!statute.citation.includes(':') || !statute.title) return statute.citation;
-  return statute.title.split(' - ')[0];
 }
 
 export function StatuteDetailSidebar({
@@ -97,14 +88,14 @@ export function StatuteDetailSidebar({
                     className="px-2 py-1 rounded text-[var(--color-link)] hover:text-[var(--color-link-hover)] hover:bg-[var(--color-neutral-100)] transition-colors duration-[var(--duration-fast)] max-w-[250px] truncate inline-block"
                     title={ancestor.title}
                   >
-                    {breadcrumbLabel(ancestor)}
+                    {statuteCitationLabel(ancestor)}
                   </Link>
                 </span>
               ))}
               <span className="flex items-center gap-1">
                 <ChevronRight className="w-4 h-4 text-[var(--color-text-muted)]" />
                 <span className="px-2 py-1 text-[var(--color-text)] font-medium max-w-[250px] truncate inline-block" title={statute.title}>
-                  {statute.citation}
+                  {statuteCitationLabel(statute)}
                 </span>
               </span>
             </nav>
@@ -117,7 +108,7 @@ export function StatuteDetailSidebar({
           <div className="space-y-2 text-sm">
             <div className="flex items-center gap-2">
               <StatuteIcon className="w-4 h-4 text-violet-600" />
-              <span className="font-mono text-[var(--color-primary)]">{statute.citation}</span>
+              <span className="font-mono text-[var(--color-primary)]">{statuteCitationLabel(statute)}</span>
             </div>
             {statute.hierarchyLevel && (
               <div className="flex items-center gap-2">
@@ -213,7 +204,7 @@ export function StatuteDetailSidebar({
                   ) : (
                     <StatuteIcon className="w-4 h-4 text-violet-600 shrink-0" />
                   )}
-                  <span className="text-[var(--color-link)] truncate">{child.citation}</span>
+                  <span className="text-[var(--color-link)] truncate">{statuteCitationLabel(child)}</span>
                   {child.linkedRegulationCount > 0 && (
                     <Badge variant="info" className="text-[10px] ml-auto shrink-0">
                       {child.linkedRegulationCount} regs

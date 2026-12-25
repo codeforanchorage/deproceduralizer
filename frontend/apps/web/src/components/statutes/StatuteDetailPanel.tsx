@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { RegulationContent } from '@/components/regulations';
 import { STATUTE_HIERARCHY_LEVEL_LABELS } from '@/lib/constants/hierarchy';
 import { LINK_TYPE_LABELS } from '@/lib/constants/values';
+import { statuteCitationLabel } from '@/lib/formatters/statute-label';
 import { getStatuteWithLinks, getStatuteAncestorChain } from '@/lib/actions/statutes';
 
 interface StatuteDetailPanelProps {
@@ -123,7 +124,7 @@ export function StatuteDetailPanel({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-mono text-[var(--color-text-secondary)] mb-1">
-              {statute.citation}
+              {statuteCitationLabel(statute)}
             </p>
             <h2 className="text-lg font-semibold text-[var(--color-text)] leading-tight">
               {statute.title}
@@ -155,15 +156,15 @@ export function StatuteDetailPanel({
                 <button
                   className="hover:text-[var(--color-link)] hover:underline truncate max-w-[200px]"
                   onClick={() => onNavigate?.(ancestor.id)}
-                  title={`${ancestor.citation} - ${ancestor.title}`}
+                  title={ancestor.title}
                 >
-                  {ancestor.citation}
+                  {statuteCitationLabel(ancestor)}
                 </button>
               </span>
             ))}
             <ChevronRight className="w-3 h-3 shrink-0" />
             <span className="text-[var(--color-text)] font-medium truncate max-w-[200px]">
-              {statute.citation}
+              {statuteCitationLabel(statute)}
             </span>
           </nav>
         </div>
