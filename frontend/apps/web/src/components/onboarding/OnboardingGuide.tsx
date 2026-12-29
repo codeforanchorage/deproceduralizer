@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Container } from '@/components/layout/Container';
 import { useSavedJurisdiction } from '@/hooks';
-import { JURISDICTION_CONFIG, VALID_JURISDICTIONS } from '@/types/state';
+import { JURISDICTION_CONFIG, VALID_JURISDICTIONS, type JurisdictionCode } from '@/types/state';
 import {
   BarChart3,
   FlaskConical,
@@ -16,8 +16,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+/** A checklist line; `compliance` marks one that needs compliance-issue results. */
+type ChecklistItem = string | { text: string; compliance: true };
+
 interface OnboardingStep {
-  number: number;
   title: string;
   icon: LucideIcon;
   /** Path inside the jurisdiction ('' is its home page), or an absolute path when `global`. */
@@ -26,30 +28,31 @@ interface OnboardingStep {
   /** Text after the link, e.g. which tab to open. */
   routeNote?: string;
   description: string;
-  checklist: string[];
+  checklist: ChecklistItem[];
   goal: string;
+  /** The whole step needs compliance-issue results. */
+  compliance?: boolean;
 }
 
 const STEPS: OnboardingStep[] = [
   {
-    number: 1,
     title: 'Get Oriented — Analytics Dashboard',
     icon: BarChart3,
     path: '/analytics',
     description: 'Start here to get the big picture before diving into details.',
     checklist: [
       'Browse the section type distribution — see how regulations are categorized',
-      'Review compliance issue counts by type and severity — there are 49 issue types we scan for',
-      'Check the pipeline tier progression — shows how many issues have been through each stage of AI analysis',
+      { text: 'Review compliance issue counts by type and severity — there are 49 issue types we scan for', compliance: true },
+      { text: 'Check the pipeline tier progression — shows how many issues have been through each stage of AI analysis', compliance: true },
       'Look at Barrier severity distribution — this is the 18-category barrier framework analysis',
     ],
     goal: 'Understand the scale of what we\'re analyzing and how we categorize regulatory burden.',
   },
   {
-    number: 2,
     title: 'Explore the Pipeline View',
     icon: FlaskConical,
     path: '/pipeline',
+    compliance: true,
     description: 'This shows the research pipeline — the multi-stage AI analysis process.',
     checklist: [
       'Review the tier progression (Tier 1 filtering → Tier 2 classification → Tier 3 web search verification)',
@@ -60,7 +63,6 @@ const STEPS: OnboardingStep[] = [
     goal: 'Understand how raw regex matches become validated compliance findings through the AI pipeline.',
   },
   {
-    number: 3,
     title: 'Browse Regulatory Documents',
     icon: FolderTree,
     path: '',
@@ -75,7 +77,6 @@ const STEPS: OnboardingStep[] = [
     goal: 'Get comfortable navigating the regulatory corpus and understand how documents relate to each other.',
   },
   {
-    number: 4,
     title: 'Understand the Prompts',
     icon: Code,
     path: '/prompts',
@@ -91,7 +92,6 @@ const STEPS: OnboardingStep[] = [
     goal: 'Understand what the AI is looking for and how it\'s instructed. If something seems wrong in the results, it often traces back to the prompt.',
   },
   {
-    number: 5,
     title: 'Review Barrier Results',
     icon: ClipboardCheck,
     path: '/review',
@@ -105,11 +105,11 @@ const STEPS: OnboardingStep[] = [
     goal: 'See how the AI categorizes regulatory burden and start forming opinions about accuracy.',
   },
   {
-    number: 6,
     title: 'Review Compliance Issues (Main Review Work)',
     icon: CheckSquare,
     path: '/review',
     routeNote: 'Compliance Issues tab',
+    compliance: true,
     description: 'This is where the core review work happens. You\'ll be validating AI findings.',
     checklist: [
       'Start in Suggestion Mode (default) — the AI groups related issues for efficient review',
@@ -121,7 +121,6 @@ const STEPS: OnboardingStep[] = [
     goal: 'Get hands-on with the review process. This is the primary work volunteers will be doing — validating whether the AI correctly identified regulatory burden.',
   },
   {
-    number: 7,
     title: 'Explore Other Review Tabs',
     icon: ClipboardCheck,
     path: '/review',
@@ -153,8 +152,15 @@ const QUICK_REFERENCE: { section: string; path: string; global?: boolean; descri
   { section: 'Review', path: '/review', description: 'Review queues (compliance, barriers, definitions)' },
 ];
 
-export function OnboardingGuide() {
+interface OnboardingGuideProps {
+  /** Jurisdictions with no compliance-issue results; their compliance steps are left out. */
+  withoutCompliance: JurisdictionCode[];
+}
+
+export function OnboardingGuide({ withoutCompliance }: OnboardingGuideProps) {
   const [jurisdiction, setJurisdiction] = useSavedJurisdiction();
+  const hasCompliance = !withoutCompliance.includes(jurisdiction);
+  const steps = STEPS.filter((step) => hasCompliance || !step.compliance);
   const jurisdictionNames = VALID_JURISDICTIONS.map((code) => JURISDICTION_CONFIG[code].name).join(', ');
   const hrefFor = (item: { path: string; global?: boolean }) =>
     item.global ? item.path : `/${jurisdiction}${item.path}`;
@@ -189,23 +195,32 @@ export function OnboardingGuide() {
                   </button>
                 ))}
               </div>
+              {!hasCompliance && (
+                <p className="text-sm text-[var(--color-text-secondary)] mt-3">
+                  The compliance research pipeline has not been run for {JURISDICTION_CONFIG[jurisdiction].name} yet,
+                  so the steps about compliance issues are left out. Its findings are in the barrier analysis.
+                </p>
+              )}
             </div>
           </div>
         </div>
 
         {/* Steps */}
         <div className="space-y-6">
-          {STEPS.map((step) => {
+          {steps.map((step, index) => {
             const Icon = step.icon;
+            const checklist = step.checklist
+              .filter((item) => hasCompliance || typeof item === 'string')
+              .map((item) => (typeof item === 'string' ? item : item.text));
             return (
               <div
-                key={step.number}
+                key={step.title}
                 className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden"
               >
                 {/* Step header */}
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-[var(--color-border)] bg-[var(--color-surface-raised)]">
                   <span className="flex items-center justify-center h-7 w-7 rounded-full bg-[var(--color-primary)] text-white text-sm font-semibold">
-                    {step.number}
+                    {index + 1}
                   </span>
                   <Icon className="h-5 w-5 text-[var(--color-text-secondary)]" />
                   <h2 className="text-base font-semibold text-[var(--color-text)]">
@@ -234,7 +249,7 @@ export function OnboardingGuide() {
 
                   {/* Checklist */}
                   <ul className="space-y-2">
-                    {step.checklist.map((item, i) => (
+                    {checklist.map((item, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm text-[var(--color-text)]">
                         <span className="mt-1 h-4 w-4 rounded border border-[var(--color-border)] flex-shrink-0" />
                         {item}

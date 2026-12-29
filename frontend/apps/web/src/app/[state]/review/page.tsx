@@ -130,7 +130,7 @@ export default async function ReviewPage({ params, searchParams }: PageProps) {
   }
 
   // Review mode
-  return renderReviewMode(ctx, reviewType);
+  return renderReviewMode(ctx, reviewType, Boolean(queryParams.type));
 }
 
 // ============================================
@@ -168,7 +168,8 @@ function buildRedirectUrl(
     params.set('developerStatus', 'unresolved');
     if (reviewType !== 'compliance') params.set('type', reviewType);
   } else {
-    params.set('type', reviewType);
+    // Leave the tab unnamed when the visitor named none, so renderReviewMode can pick it
+    if (queryParams.type) params.set('type', reviewType);
     params.set('reviewStatus', 'unreviewed');
   }
 
@@ -318,6 +319,7 @@ async function loadDeveloperComplianceTab(
 async function renderReviewMode(
   ctx: TabLoaderContext,
   reviewType: ReviewType,
+  typeGiven: boolean,
 ) {
   const source = (ctx.queryParams.source || 'all') as 'regulation' | 'guidance' | 'all';
   const countsResult = await getReviewModeCountsData(ctx.stateCode, { source });
@@ -334,6 +336,11 @@ async function renderReviewMode(
 
   const countsData = countsResult.data;
   const { tabCounts } = countsData;
+
+  // A jurisdiction with barrier findings but no compliance issues opens on the Barrier tab
+  if (!typeGiven && tabCounts.compliance === 0 && tabCounts.barriers > 0) {
+    redirect(`/${ctx.stateCode}/review?type=barriers`);
+  }
 
   switch (reviewType) {
     case 'definitions':
