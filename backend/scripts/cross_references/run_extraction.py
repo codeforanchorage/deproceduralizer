@@ -76,6 +76,11 @@ def get_documents(
     ]
     params = [jurisdiction.upper()]
 
+    # Anchorage titles, chapters and articles hold a contents list written by
+    # anc_code_loader, not text of the code: its section numbers are not citations.
+    if jurisdiction.upper() == 'ANC':
+        conditions.append("hierarchy_level = 'section'")
+
     # Title filter
     if title:
         conditions.append(f"{title_column_for_jurisdiction(jurisdiction)} = %s")

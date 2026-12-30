@@ -112,7 +112,7 @@ python backend/scripts/anc_code_loader.py                    # cache → DB (reg
 - The full download is 425 chapters (about 405 requests). In December 2026 it was done in runs of 30 with pauses between them and was never refused
 - `anc_code_loader.py` never talks to eCode360. The AMC and AMCR go into `regulatory_documents` (`jurisdiction = 'ANC'`, `amc_*` columns, `amc_code` `AMC` or `AMCR`) as title > chapter > [article] > section; AMCR keeps the `R` prefix in `amc_title` / `amc_chapter` / `amc_section` (`R21.20.001`) and drops it in the citation (`AMCR 21.20.001`). The Charter goes into `statutes` (`anc_article` / `anc_section`, citation `4.01`, cited "Anchorage Charter 4.01")
 - `source_index` is the eCode360 node id, so a partial cache can be loaded and rows keep their analyses as the cache grows. Stale rows are removed only when every chapter in the outline is cached
-- List items are put back after the colon that introduces them, and the trailing history note ("(AO No. 2013-93, ...)") moves to a `Notes` block. Titles, chapters and articles get their heading and the list of what they contain as content, because summarization skips documents with no content
+- List items are put back after the colon that introduces them (a colon followed by a new sentence or by the rest of the same sentence; not a label such as "RO:" or a table caption). When no colon reads as a lead-in, the list follows the paragraph. The trailing history note ("(AO No. 2013-93, ...)") moves to a `Notes` block. Titles, chapters and articles get their heading and the list of what they contain as content, because summarization skips documents with no content
 - Sections whose heading ends "(Repealed)" or "(Reserved)" are excluded from analysis (`excluded_by = 'anc_code_loader'`); exclusions from an earlier run are cleared first
 - Title 23 (building code) numbers its provisions one level deeper: 30 sections are headings with no text of their own, and their text is in the numbered sections after them (`23.70.708` → `23.70.708.1` ...)
 - Images are not loaded (18 sections have them). PDFs attached to a title (the Title 21 use tables, Title 2 exhibits and maps, the Title 12 map) are not in the API responses: `data/anc_ecode_cache/attachments.json` lists them by hand (title → name, match phrase, file), and each section that says something "is included as an attachment to this title" gets an `Attachment: <name> (<url>)` line in its Notes, which the regulation page shows as a link. Without that file no links are added
@@ -388,7 +388,7 @@ cd backend/scripts
 python3 -m cross_references.run_extraction --state NY --output db
 python3 -m cross_references.run_extraction --state NYC --output db   # RCNY → NYCRR links
 python3 -m cross_references.run_extraction --state AK --output db    # AAC → AAC links
-python3 -m cross_references.run_extraction --state ANC --output db   # AMC/AMCR → AMC, Charter, AAC and Alaska Statutes links
+python3 -m cross_references.run_extraction --state ANC --output db   # AMC/AMCR → AMC, Charter, AAC and Alaska Statutes links (sections only: titles, chapters and articles hold a contents list, not code text)
 ```
 
 - Extracts internal citations between regulatory documents (e.g., "18 NYCRR 505.14", "section 624.8 of this Part")

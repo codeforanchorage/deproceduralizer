@@ -24,8 +24,8 @@ Stale-document cleanup runs only when every chapter in the outline is cached.
 eCode360 returns a section's own text and its list items separately: the
 section text runs on past the place the list belongs ("... within two months
 from: If the assembly determines ..."). The list is put back after the colon
-that introduces it, which is right for the usual layout and keeps all the text
-when it is not. The history note in parentheses at the end of a section
+that introduces it (see split_at_list); when no colon reads as a lead-in the
+list follows the node's text. All the text is kept either way. The history note in parentheses at the end of a section
 ("(AO No. 2013-93, prop. 8, 4-1-2014)") is moved to a Notes block, as for AK.
 
 Some tables and exhibits are PDFs attached to a title, and the section only
@@ -167,17 +167,76 @@ def restore_fractions(text: str) -> str:
     return f"{text[:match.start()]}( {fractions} ){match.group('rest')}"
 
 
+# Where a list stood in a node's own text. eCode360 gives the words before a
+# list and the words after it as one run, so the place has to be read from the
+# wording. A colon followed by a new sentence is a candidate ("... within two
+# months from: If the assembly determines ..."), and so is a colon followed by
+# the rest of the same sentence ("... all owners of: whichever is the greater
+# ..."). A colon after a short label is not ("RO: Residential office
+# district.", "Protest: The assembly shall ...").
+_SENTENCE_AFTER_COLON_RE = re.compile(r':\s+(?=["\u201c(]?[A-Z])')
+_CLAUSE_AFTER_COLON_RE = re.compile(
+    r':\s+(?=(?:whichever|to|unless|provided|except|then|and|or|but|if|shall|may)\b)'
+)
+# Words a sentence stops on when a list follows ("shall:", "of:", "that:").
+_LEAD_IN_WORDS = frozenset((
+    'a', 'all', 'among', 'an', 'and', 'any', 'are', 'as', 'at', 'be', 'between',
+    'by', 'either', 'except', 'following', 'follows', 'for', 'from', 'if', 'in',
+    'include', 'includes', 'including', 'is', 'may', 'means', 'must', 'not', 'of',
+    'on', 'only', 'or', 'provided', 'shall', 'than', 'that', 'the', 'to', 'under',
+    'unless', 'until', 'upon', 'when', 'where', 'whether', 'which', 'who', 'will',
+    'with',
+))
+LABEL_MAX_WORDS = 6
+# "Table 21.07-4: Landscaping Specifications" is a caption, not a lead-in.
+_CAPTION_RE = re.compile(r'(?i)^(table|figure|exhibit|appendix)$')
+
+
+def _clause_before(text: str, colon: int) -> List[str]:
+    """Words of the clause a colon closes, back to the sentence before it."""
+    start = max(text.rfind('. ', 0, colon), text.rfind(': ', 0, colon))
+    return text[start + 1:colon].split()
+
+
+def _introduces_list(text: str, colon: int, same_sentence: bool) -> bool:
+    words = _clause_before(text, colon)
+    if not words:
+        return False
+    if len(words) >= 2 and _CAPTION_RE.match(words[-2]):
+        return False
+    stops_mid_sentence = words[-1].lower().strip('("\u201c') in _LEAD_IN_WORDS
+    if same_sentence:
+        return stops_mid_sentence
+    return stops_mid_sentence or len(words) > LABEL_MAX_WORDS
+
+
 def split_at_list(text: str) -> Tuple[str, str]:
     """
-    Split a node's own text where its list belongs: after the last colon.
+    Split a node's own text where its list belongs.
 
-    Returns (before, after). Text with no colon is all "before", so the list
-    follows it.
+    Returns (before, after). A colon that ends the text introduces the list.
+    Otherwise the list goes after the first colon that reads as a lead-in (see
+    the patterns above). With none, the colon opens a list written out in the
+    sentence itself ("shall include, at minimum: a statement ..., the date of
+    sale, ...") or follows a label, and the node's own list follows all of its
+    text.
     """
-    idx = text.rfind(':')
-    if idx == -1:
-        return text.strip(), ''
-    return text[:idx + 1].strip(), text[idx + 1:].strip()
+    text = text.strip()
+    if not text or text.endswith(':'):
+        return text, ''
+    cuts = [
+        (match.start(), match.end())
+        for pattern, same_sentence in (
+            (_SENTENCE_AFTER_COLON_RE, False),
+            (_CLAUSE_AFTER_COLON_RE, True),
+        )
+        for match in pattern.finditer(text)
+        if _introduces_list(text, match.start(), same_sentence)
+    ]
+    if not cuts:
+        return text, ''
+    start, end = min(cuts)
+    return text[:start + 1], text[end:].strip()
 
 
 def _render_children(children: List[Dict], depth: int) -> List[str]:

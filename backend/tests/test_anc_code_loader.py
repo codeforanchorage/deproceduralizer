@@ -15,6 +15,7 @@ from scripts.anc_code_loader import (
     clean_number,
     render_section,
     section_label,
+    split_at_list,
     split_history,
     title_case,
 )
@@ -76,6 +77,50 @@ class TestTextHelpers:
         assert (section_label('AMC', '3.10.010', 'through \u00a7\u00a03.10.040. (Reserved)')
                 == 'AMC 3.10.010 through 3.10.040 (Reserved)')
         assert section_label('AMC', '1.05.010', 'Name') == 'AMC 1.05.010 - Name'
+
+
+class TestSplitAtList:
+    """Where a node's list goes: eCode360 gives the text before and after it as one run."""
+
+    def test_colon_at_the_end(self):
+        assert split_at_list('A candidate:') == ('A candidate:', '')
+
+    def test_new_sentence_after_the_colon(self):
+        assert split_at_list('Ice cream truck vendors shall: A list is posted.') == (
+            'Ice cream truck vendors shall:', 'A list is posted.')
+
+    def test_same_sentence_goes_on_after_the_list(self):
+        assert split_at_list('Notice goes to all owners of: whichever is the greater number.') == (
+            'Notice goes to all owners of:', 'whichever is the greater number.')
+
+    def test_list_written_out_in_the_sentence(self):
+        # AMC 12.40.190A.2: the node's own items follow the whole paragraph
+        text = ('The record shall include, at minimum: a statement, the date of sale, '
+                'and the price. A receipt shall be provided.')
+        assert split_at_list(text) == (text, '')
+
+    def test_label_is_not_a_lead_in(self):
+        for text in ('RO: Residential office district.',
+                     'Protest: The assembly shall act by resolution.',
+                     'Required acknowledgement and certification provisions: To ensure this, each contract says so.'):
+            assert split_at_list(text) == (text, '')
+
+    def test_table_caption_is_not_a_lead_in(self):
+        text = 'The standards are in Table 21.07-4: Landscaping Specifications. They apply to all sites.'
+        assert split_at_list(text) == (text, '')
+
+    def test_first_lead_in_wins(self):
+        # AMC 9.28.019F: the bond amounts follow "a minimum of:", not a later colon
+        text = ('A bond shall be set at a minimum of: A bond may be set higher. '
+                'A seizure is unjustified only if there was: (1) no suspicion.')
+        assert split_at_list(text) == (
+            'A bond shall be set at a minimum of:',
+            'A bond may be set higher. A seizure is unjustified only if there was: (1) no suspicion.')
+
+    def test_label_then_lead_in(self):
+        # AMC 15.65.210B.1: "Exception:" is a label, "not less than:" introduces the list
+        assert split_at_list('A field shall be not less than: Exception: Refer to section 15.65.355.') == (
+            'A field shall be not less than:', 'Exception: Refer to section 15.65.355.')
 
 
 class TestRenderSection:
