@@ -4,7 +4,7 @@ import { getDashboardStats, getAllStateStats } from '@/lib/actions/dashboard';
 import { getGuidanceOverviewStats } from '@/lib/actions/guidance-documents';
 import { getBarrierBurdenStats, getBarrierStatusCounts, getBarrierCategories } from '@/lib/actions/barrier';
 import { getFinesOverviewStats } from '@/lib/actions/fines';
-import { DEFAULT_JURISDICTION, VALID_JURISDICTIONS } from '@/types/state';
+import { DEFAULT_JURISDICTION, VALID_JURISDICTIONS, type JurisdictionCode } from '@/types/state';
 import { Alert } from '@/components/ui';
 
 /**
@@ -76,6 +76,13 @@ export default async function HomePage() {
   const aggregateStats = aggregateResult.data;
   const stateStats = stateStatsResult.data;
 
+  // Each landscape card opens the site's default jurisdiction when it has that
+  // kind of data, and otherwise the first jurisdiction that does, so a card never
+  // shows one jurisdiction's count above a link to another's empty page.
+  const statsFor = (code: JurisdictionCode) => jurisdictionStats.find((s) => s.jurisdiction === code);
+  const jurisdictionWith = (count: (code: JurisdictionCode) => number | undefined): JurisdictionCode =>
+    [DEFAULT_JURISDICTION, ...VALID_JURISDICTIONS].find((code) => (count(code) ?? 0) > 0) ?? DEFAULT_JURISDICTION;
+
   // Totals across every jurisdiction
   const aggregateGuidanceTotal = jurisdictionStats.reduce((sum, s) => sum + (s.guidance?.total ?? 0), 0);
   const aggregateGuidanceAgencies = jurisdictionStats.reduce((sum, s) => sum + (s.guidance?.byAgency?.length ?? 0), 0);
@@ -110,7 +117,12 @@ export default async function HomePage() {
             guidanceStats={{ total: aggregateGuidanceTotal, agencyCount: aggregateGuidanceAgencies }}
             finesStats={{ total: aggregateFinesTotal, uniqueAgencies: aggregateFinesAgencies }}
             barrierStats={{ total: aggregateBarrierTotal, unreviewed: aggregateBarrierUnreviewed, topCategory: barrierTopCategory }}
-            jurisdiction={DEFAULT_JURISDICTION}
+            jurisdictions={{
+              compliance: jurisdictionWith((code) => stateStats[code]?.complianceIssues?.total),
+              barrier: jurisdictionWith((code) => statsFor(code)?.barrier?.total),
+              guidance: jurisdictionWith((code) => statsFor(code)?.guidance?.total),
+              fines: jurisdictionWith((code) => statsFor(code)?.fines?.total),
+            }}
           />
         </section>
 

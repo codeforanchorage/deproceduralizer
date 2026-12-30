@@ -3168,22 +3168,25 @@ Optional props: `guidanceTotal?: number`, `burdenStats?: BurdenOverviewStats | n
 
 ### RegulatoryLandscape
 
-3-column grid of linked summary cards providing at-a-glance access to major data domains:
+Grid of linked summary cards (up to four) providing at-a-glance access to major data domains:
 
 ```tsx
 import { RegulatoryLandscape } from '@/components/home';
 
 <RegulatoryLandscape
   complianceStats={aggregateStats.complianceIssues}
+  barrierStats={{ total: 38000, unreviewed: 38000, topCategory: 'UNCLEAR_DELEGATION' }}
   guidanceStats={{ total: 13000, agencyCount: 42 }}
   finesStats={{ total: 12000, uniqueAgencies: 35 }}
-  jurisdiction="ny"
+  jurisdictions={{ compliance: 'ak', barrier: 'anc', guidance: 'ny', fines: 'anc' }}
 />
 ```
 
-Cards: Compliance Issues (→ pipeline), Guidance Documents (→ guidance), Fines & Fees (→ fines).
+Cards: Compliance Issues (→ pipeline), Barrier Issues (→ burden), Guidance Documents (→ guidance), Fines & Fees (→ fines).
 
-Each card uses a left 4px colored border accent (`--color-warning`, `--color-primary`, `--color-danger`), shows a large primary metric, secondary detail text, and reveals an arrow on hover. Null/zero data shows "No data yet".
+The counts are site-wide. `jurisdictions` says which jurisdiction each card opens: the home page passes the default jurisdiction when it has that kind of data and otherwise the first one that does, so a count never sits above a link to an empty page.
+
+Each card uses a left 4px colored border accent (`--color-warning`, `--color-info`, `--color-primary`, `--color-danger`), shows a large primary metric, secondary detail text, and reveals an arrow on hover. A card with no data is not rendered.
 
 ### QuickLinks
 

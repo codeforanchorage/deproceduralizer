@@ -10,7 +10,8 @@ interface RegulatoryLandscapeProps {
   guidanceStats: { total: number; agencyCount: number } | null;
   finesStats: { total: number; uniqueAgencies: number } | null;
   barrierStats: { total: number; unreviewed: number; topCategory: string | null } | null;
-  jurisdiction: JurisdictionCode;
+  /** Which jurisdiction each card opens: one that has that kind of data. */
+  jurisdictions: Record<'compliance' | 'barrier' | 'guidance' | 'fines', JurisdictionCode>;
 }
 
 function getTopIssueType(byType: Record<string, number>): string | null {
@@ -30,8 +31,9 @@ interface LandscapeCardProps {
   secondary: string | null;
 }
 
+/** One kind of data across the site. Renders nothing when there is none of it. */
 function LandscapeCard({ href, icon, accentColor, title, metric, metricLabel, secondary }: LandscapeCardProps) {
-  const hasData = metric !== null && metric > 0;
+  if (metric === null || metric <= 0) return null;
 
   return (
     <Link href={href} className="block group">
@@ -52,18 +54,12 @@ function LandscapeCard({ href, icon, accentColor, title, metric, metricLabel, se
               <h3 className="text-sm font-semibold text-[var(--color-text)]">{title}</h3>
               <ArrowRight className="w-4 h-4 text-[var(--color-text-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
-            {hasData ? (
-              <>
-                <p className="text-2xl font-bold tracking-tight text-[var(--color-text)] mt-1">
-                  {metric.toLocaleString()}
-                </p>
-                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{metricLabel}</p>
-                {secondary && (
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-1">{secondary}</p>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-[var(--color-text-muted)] mt-2">No data yet</p>
+            <p className="text-2xl font-bold tracking-tight text-[var(--color-text)] mt-1">
+              {metric.toLocaleString()}
+            </p>
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{metricLabel}</p>
+            {secondary && (
+              <p className="text-xs text-[var(--color-text-secondary)] mt-1">{secondary}</p>
             )}
           </div>
         </div>
@@ -72,13 +68,13 @@ function LandscapeCard({ href, icon, accentColor, title, metric, metricLabel, se
   );
 }
 
-export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats, barrierStats, jurisdiction }: RegulatoryLandscapeProps) {
+export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats, barrierStats, jurisdictions }: RegulatoryLandscapeProps) {
   const topIssue = getTopIssueType(complianceStats.byType);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <LandscapeCard
-        href={`/${jurisdiction}/pipeline`}
+        href={`/${jurisdictions.compliance}/pipeline`}
         icon={<AlertTriangle className="w-5 h-5" />}
         accentColor="--color-warning"
         title="Compliance Issues"
@@ -93,7 +89,7 @@ export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats
       />
 
       <LandscapeCard
-        href={`/${jurisdiction}/burden`}
+        href={`/${jurisdictions.barrier}/burden`}
         icon={<Scale className="w-5 h-5" />}
         accentColor="--color-info"
         title="Barrier Issues"
@@ -110,7 +106,7 @@ export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats
       />
 
       <LandscapeCard
-        href={`/${jurisdiction}/guidance`}
+        href={`/${jurisdictions.guidance}/guidance`}
         icon={<FileText className="w-5 h-5" />}
         accentColor="--color-primary"
         title="Guidance Documents"
@@ -124,7 +120,7 @@ export function RegulatoryLandscape({ complianceStats, guidanceStats, finesStats
       />
 
       <LandscapeCard
-        href={`/${jurisdiction}/fines`}
+        href={`/${jurisdictions.fines}/fines`}
         icon={<DollarSign className="w-5 h-5" />}
         accentColor="--color-danger"
         title="Fines & Fees"
